@@ -57,9 +57,25 @@ static int trigger_storm(int seconds) {
     return EXIT_SUCCESS;
 }
 
+static int trigger_exploit(void) {
+    int coid = name_open(PG_SIDECAR_NAME, 0);
+    if (coid == -1) {
+        perror("name_open(pulseguard_sidecar)");
+        return EXIT_FAILURE;
+    }
+    if (MsgSendPulse(coid, PG_PRIO_SIDECAR_HI, PG_PULSE_EXPLOIT_TEST, 1) == -1) {
+        perror("MsgSendPulse");
+        name_close(coid);
+        return EXIT_FAILURE;
+    }
+    name_close(coid);
+    printf("[fault_inject] Rogue AI exploit probe sent to anomaly_sidecar\n");
+    return EXIT_SUCCESS;
+}
+
 int main(int argc, char **argv) {
     if (argc < 2) {
-        fprintf(stderr, "Usage: %s <kill|hang|wear [sev]|drift [sev]|storm [sec]|clear|status>\n", argv[0]);
+        fprintf(stderr, "Usage: %s <kill|hang|wear [sev]|drift [sev]|storm [sec]|exploit|clear|status>\n", argv[0]);
         return EXIT_FAILURE;
     }
 
@@ -87,6 +103,8 @@ int main(int argc, char **argv) {
     } else if (strcmp(cmd, "storm") == 0) {
         int secs = (argc >= 3) ? atoi(argv[2]) : 4;
         return trigger_storm(secs);
+    } else if (strcmp(cmd, "exploit") == 0) {
+        return trigger_exploit();
     } else if (strcmp(cmd, "clear") == 0) {
         (void)trigger_storm(0);
         return send_sensor_fault(PG_FAULT_NONE, 0.0f);
@@ -98,14 +116,14 @@ int main(int argc, char **argv) {
         }
         printf("seq=%llu state=%u sto=%u fault=%u respawns=%u to=%llu err=%llu "
                "pids(sup=%d,ctrl=%d,drv=%d,ai=%d) ang=%.3f tau=%.2fNm ai=%.3f "
-               "jit=%.1fus(max %.1fus) recov=%.2fms storm=%u\n",
+               "jit=%.1fus(max %.1fus) recov=%.2fms storm=%u blocked=%u\n",
                (unsigned long long)st.cycle_seq, st.safety_state, st.sto_active,
                st.active_fault, st.respawn_count,
                (unsigned long long)st.ipc_timeouts, (unsigned long long)st.ipc_errors,
                st.pid_supervisor, st.pid_ctrl, st.pid_sensor, st.pid_sidecar,
                st.angle_rad, st.measured_torque_nm, st.ai_anomaly_score,
                st.loop_jitter_us, st.max_jitter_us, st.last_recovery_ms,
-               st.ai_storm_active);
+               st.ai_storm_active, st.exploit_blocked);
         return EXIT_SUCCESS;
     }
 

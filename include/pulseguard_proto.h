@@ -72,6 +72,7 @@ typedef struct {
 #define PG_PULSE_AI_ADVISORY   (_PULSE_CODE_MINAVAIL + 2)
 #define PG_PULSE_FAULT_EVENT   (_PULSE_CODE_MINAVAIL + 3)
 #define PG_PULSE_DRIVER_HUNG   (_PULSE_CODE_MINAVAIL + 4)
+#define PG_PULSE_EXPLOIT_TEST  (_PULSE_CODE_MINAVAIL + 5)
 
 /* Custom kernel TraceEvent() user event IDs */
 #define PG_TRACE_CYCLE_START    100U
@@ -81,6 +82,7 @@ typedef struct {
 #define PG_TRACE_DRIVER_RESPAWN 104U
 #define PG_TRACE_AI_ADVISORY    105U
 #define PG_TRACE_CPU_STORM      106U
+#define PG_TRACE_EXPLOIT_BLOCKED 107U
 
 /* Lock-free shared-memory snapshot published at 1 kHz by safety_ctrl */
 typedef struct {
@@ -96,6 +98,7 @@ typedef struct {
     uint32_t active_fault;
     uint32_t respawn_count;
     uint32_t ai_storm_active;
+    uint32_t exploit_blocked;
     uint64_t ipc_timeouts;
     uint64_t ipc_errors;
     double   angle_rad;
@@ -134,6 +137,8 @@ typedef struct {
     float    loop_jitter_us;
     float    max_jitter_us;
     float    last_recovery_ms;
+    uint32_t exploit_blocked;
+    uint32_t ai_storm_active;
 } pg_telemetry_pkt_t;
 
 #define PG_TELEM_MAGIC         0x50475254U

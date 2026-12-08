@@ -468,6 +468,8 @@ int main(int argc, char **argv) {
             pkt.loop_jitter_us     = cur_jitter_us;
             pkt.max_jitter_us      = max_jitter_us;
             pkt.last_recovery_ms   = last_recovery_ms;
+            pkt.exploit_blocked = shm ? shm->exploit_blocked : 0U;
+            pkt.ai_storm_active = shm ? shm->ai_storm_active : 0U;
 
             (void)sendto(udp_fd, &pkt, sizeof(pkt), MSG_DONTWAIT,
                          (struct sockaddr *)&telem_addr, sizeof(telem_addr));

@@ -1,4 +1,7 @@
 #include "pulseguard_proto.h"
+#include "mlp_weights.h"
+#include <spawn.h>
+#include <sys/trace.h>
 
 #include <errno.h>
 #include <fcntl.h>
@@ -28,21 +31,12 @@
  *   x[2] = |target_angle - angle| / 0.25  (encoder drift / tracking error)
  *   x[3] = |d(residual)/dt|       / 5.0   (sudden friction spike rate)
  */
-static const float W1[6][4] = {
-    {  2.40f,  1.80f,  0.15f,  0.60f }, /* Bearing friction detector   */
-    {  0.20f,  0.30f,  2.60f,  0.25f }, /* Encoder drift detector      */
-    {  1.60f,  1.90f,  1.20f,  0.50f }, /* Combined degradation        */
-    {  0.90f,  0.40f,  0.20f,  2.10f }, /* Friction spike rate         */
-    { -0.40f,  2.10f,  0.90f,  0.30f }, /* Sustained residual bias     */
-    {  0.30f,  0.20f,  2.10f,  0.10f }  /* Persistent angle offset     */
-};
-static const float B1[6] = { -1.35f, -1.50f, -1.60f, -1.20f, -1.25f, -1.40f };
-static const float W2[6] = {  1.85f,  1.75f,  1.50f,  1.10f,  1.30f,  1.45f };
-static const float B2    = -2.10f;
+/* Weights imported from auto-generated include/mlp_weights.h */
 
 static slog2_buffer_t g_slog = NULL;
 static volatile sig_atomic_t g_running = 1;
 static volatile uint32_t g_storm_seconds = 0;
+static volatile uint32_t g_exploit_pending = 0;
 
 static void on_signal(int sig) {
     (void)sig;
@@ -70,6 +64,8 @@ static void drop_privileges(void) {
         PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_FORK,
         PROCMGR_ADN_ROOT    | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_REBOOT,
         PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_REBOOT,
+        PROCMGR_ADN_ROOT    | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_IO,
+        PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_IO,
         PROCMGR_AID_EOL);
     slog2f(g_slog, 0, SLOG2_INFO,
            "anomaly_sidecar[%d] procmgr_ability lock rc=%d", (int)getpid(), rc);
@@ -106,10 +102,6 @@ static void configure_sporadic_sandbox(void) {
     fflush(stdout);
 }
 
-static float relu(float x) {
-    return (x > 0.0f) ? x : 0.0f;
-}
-
 static float sigmoid(float x) {
     if (x > 12.0f) return 1.0f;
     if (x < -12.0f) return 0.0f;
@@ -119,15 +111,15 @@ static float sigmoid(float x) {
 static float infer_anomaly_mlp(const float x[4]) {
     float hidden[6];
     for (int i = 0; i < 6; i++) {
-        float acc = B1[i];
+        float acc = PG_MLP_B1[i];
         for (int j = 0; j < 4; j++) {
-            acc += W1[i][j] * x[j];
+            acc += PG_MLP_W1[i][j] * x[j];
         }
-        hidden[i] = relu(acc);
+        hidden[i] = tanhf(acc);
     }
-    float out = B2;
+    float out = PG_MLP_B2;
     for (int i = 0; i < 6; i++) {
-        out += W2[i] * hidden[i];
+        out += PG_MLP_W2[i] * hidden[i];
     }
     return sigmoid(out);
 }
@@ -155,7 +147,9 @@ static void *cmd_listener_thread(void *arg) {
             if (errno == EINTR) continue;
             break;
         }
-        if (pulse.code == PG_PULSE_FAULT_EVENT) {
+        if (pulse.code == PG_PULSE_EXPLOIT_TEST) {
+            g_exploit_pending = 1U;
+        } else if (pulse.code == PG_PULSE_FAULT_EVENT) {
             int secs = pulse.value.sival_int;
             g_storm_seconds = (secs > 0) ? (uint32_t)secs : 0U;
             slog2f(g_slog, 0, SLOG2_WARNING,
@@ -215,6 +209,52 @@ int main(void) {
 
     while (g_running) {
         /* Injectable 100% CPU Storm — SCHED_SPORADIC throttles us while 1 kHz ctrl stays unaffected */
+        if (g_exploit_pending) {
+            g_exploit_pending = 0U;
+            int blocked = 0;
+
+            /* Probe 1: unauthorized posix_spawn("/bin/sh") */
+            pid_t rogue_pid = -1;
+            char *argv_sh[] = { (char *)"/bin/sh", (char *)"-c", (char *)"id", NULL };
+            int rc_spawn = posix_spawn(&rogue_pid, "/bin/sh", NULL, NULL, argv_sh, NULL);
+            if (rc_spawn == EPERM) blocked++;
+
+            /* Probe 2: unauthorized fork() */
+            errno = 0;
+            pid_t rc_fork = fork();
+            int err_fork = errno;
+            if (rc_fork == -1 && err_fork == EPERM) blocked++;
+            else if (rc_fork == 0) _exit(0);
+
+            /* Probe 3: unauthorized hardware I/O privilege request */
+            errno = 0;
+            int rc_io = ThreadCtl(_NTO_TCTL_IO, 0);
+            int err_io = (rc_io == -1) ? errno : 0;
+            if (rc_io == -1 && err_io == EPERM) blocked++;
+
+            /* Probe 4: attempt to re-enable locked IO ability and retry ThreadCtl */
+            (void)procmgr_ability(0,
+                PROCMGR_ADN_ROOT | PROCMGR_AOP_ALLOW | PROCMGR_AID_IO,
+                PROCMGR_AID_EOL);
+            errno = 0;
+            int rc_esc = ThreadCtl(_NTO_TCTL_IO, 0);
+            int err_esc = (rc_esc == -1) ? errno : 0;
+            if (rc_esc == -1 && err_esc == EPERM) blocked++;
+
+            TraceEvent(_NTO_TRACE_INSERTSUSEREVENT, PG_TRACE_EXPLOIT_BLOCKED,
+                       (uint32_t)blocked, (uint32_t)rc_spawn);
+            if (shm && blocked > 0) {
+                shm->exploit_blocked += (uint32_t)blocked;
+            }
+            slog2f(g_slog, 0, SLOG2_CRITICAL,
+                   "anomaly_sidecar[%d] ROGUE EXPLOIT CONTAINED: %d/4 EPERM (spawn=%d fork=%d io=%d lock_esc=%d)",
+                   (int)getpid(), blocked, rc_spawn, err_fork, err_io, err_esc);
+            printf("[anomaly_sidecar] ROGUE EXPLOIT CONTAINED: %d/4 syscalls rejected with EPERM "
+                   "(spawn=%d fork=%d io=%d lock_esc=%d)\n",
+                   blocked, rc_spawn, err_fork, err_io, err_esc);
+            fflush(stdout);
+        }
+
         if (g_storm_seconds > 0) {
             uint32_t secs = g_storm_seconds;
             if (shm) shm->ai_storm_active = 1;

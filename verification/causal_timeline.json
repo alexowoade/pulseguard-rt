@@ -1,0 +1,176 @@
+{
+  "kev_file": "verification/pulseguard_faults.kev",
+  "cycles_per_sec": 2195051118,
+  "total_decoded_events": 496090,
+  "heartbeat_1khz_events": 7273,
+  "fault_milestone_events": 10,
+  "causal_chains": [
+    {
+      "kind": "DRIVER_CRASH_SIGKILL",
+      "t_start_ms": 0.419,
+      "steps": [
+        {
+          "delta_ms": 0.0,
+          "event": "STO_ENGAGED",
+          "d0": 2880,
+          "d1": 9
+        },
+        {
+          "delta_ms": 5.174,
+          "event": "DRIVER_RESPAWN",
+          "d0": 5705749,
+          "d1": 51
+        }
+      ],
+      "recovery_ms": 5.174
+    },
+    {
+      "kind": "DRIVER_HANG_TIMEOUT",
+      "t_start_ms": 2048.537,
+      "steps": [
+        {
+          "delta_ms": 0.0,
+          "event": "IPC_TIMEOUT",
+          "d0": 5705749,
+          "d1": 1
+        },
+        {
+          "delta_ms": 0.009,
+          "event": "IPC_TIMEOUT",
+          "d0": 4924,
+          "d1": 260
+        },
+        {
+          "delta_ms": 0.014,
+          "event": "STO_ENGAGED",
+          "d0": 4924,
+          "d1": 260
+        },
+        {
+          "delta_ms": 0.145,
+          "event": "DRIVER_RESPAWN",
+          "d0": 5705749,
+          "d1": 999
+        },
+        {
+          "delta_ms": 0.884,
+          "event": "DRIVER_RESPAWN",
+          "d0": 5705749,
+          "d1": 1
+        },
+        {
+          "delta_ms": 10.069,
+          "event": "DRIVER_RESPAWN",
+          "d0": 5763093,
+          "d1": 110
+        }
+      ],
+      "recovery_ms": 10.069
+    },
+    {
+      "kind": "ROGUE_AI_EXPLOIT_BLOCKED",
+      "t_start_ms": 4107.823,
+      "steps": [
+        {
+          "delta_ms": 0.0,
+          "event": "EXPLOIT_BLOCKED",
+          "d0": 4,
+          "d1": 1
+        }
+      ],
+      "recovery_ms": 0.0
+    }
+  ],
+  "events": [
+    {
+      "t_rel_ms": 0.0,
+      "cpu": 1,
+      "func": 104,
+      "event": "DRIVER_RESPAWN",
+      "d0": 5623829,
+      "d1": 1,
+      "ts_hex": "0xafe9b82ec49"
+    },
+    {
+      "t_rel_ms": 0.419,
+      "cpu": 1,
+      "func": 102,
+      "event": "STO_ENGAGED",
+      "d0": 2880,
+      "d1": 9,
+      "ts_hex": "0xafe9b90f785"
+    },
+    {
+      "t_rel_ms": 5.593,
+      "cpu": 1,
+      "func": 104,
+      "event": "DRIVER_RESPAWN",
+      "d0": 5705749,
+      "d1": 51,
+      "ts_hex": "0xafe9c3e3e93"
+    },
+    {
+      "t_rel_ms": 2048.537,
+      "cpu": 0,
+      "func": 103,
+      "event": "IPC_TIMEOUT",
+      "d0": 5705749,
+      "d1": 1,
+      "ts_hex": "0xaffa7883db6"
+    },
+    {
+      "t_rel_ms": 2048.546,
+      "cpu": 0,
+      "func": 103,
+      "event": "IPC_TIMEOUT",
+      "d0": 4924,
+      "d1": 260,
+      "ts_hex": "0xaffa7888bf9"
+    },
+    {
+      "t_rel_ms": 2048.551,
+      "cpu": 0,
+      "func": 102,
+      "event": "STO_ENGAGED",
+      "d0": 4924,
+      "d1": 260,
+      "ts_hex": "0xaffa788b77c"
+    },
+    {
+      "t_rel_ms": 2048.682,
+      "cpu": 0,
+      "func": 104,
+      "event": "DRIVER_RESPAWN",
+      "d0": 5705749,
+      "d1": 999,
+      "ts_hex": "0xaffa78d1bd5"
+    },
+    {
+      "t_rel_ms": 2049.421,
+      "cpu": 0,
+      "func": 104,
+      "event": "DRIVER_RESPAWN",
+      "d0": 5705749,
+      "d1": 1,
+      "ts_hex": "0xaffa7a5dfe7"
+    },
+    {
+      "t_rel_ms": 2058.606,
+      "cpu": 1,
+      "func": 104,
+      "event": "DRIVER_RESPAWN",
+      "d0": 5763093,
+      "d1": 110,
+      "ts_hex": "0xaffa8d97f31"
+    },
+    {
+      "t_rel_ms": 4107.823,
+      "cpu": 1,
+      "func": 107,
+      "event": "EXPLOIT_BLOCKED",
+      "d0": 4,
+      "d1": 1,
+      "ts_hex": "0xb00b4f5a17d"
+    }
+  ]
+}

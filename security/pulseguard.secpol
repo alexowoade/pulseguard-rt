@@ -1,0 +1,39 @@
+# PulseGuard-RT QNX 8.0 Security Policy (compiled via secpolcompile)
+# Enforces least-privilege IPC channels, pathname attachments, and procmgr abilities.
+
+type pg_supervisor_t;
+type pg_safety_ctrl_t;
+type pg_sensor_rm_t;
+type pg_sidecar_t;
+
+# Pathname attachment boundaries (only sensor_rm may own /dev/pulseguard/sensor)
+allow_attach pg_sensor_rm_t   /dev/pulseguard/sensor;
+allow_attach pg_safety_ctrl_t /dev/name/local/pulseguard_ctrl;
+allow_attach pg_supervisor_t  /dev/name/local/pulseguard_supervisor;
+allow_attach pg_sidecar_t     /dev/name/local/pulseguard_sidecar;
+
+# Explicit IPC channel graph (pg_sidecar_t CANNOT connect to pg_sensor_rm_t)
+allow pg_safety_ctrl_t pg_sensor_rm_t:channel connect;
+allow pg_safety_ctrl_t pg_supervisor_t:channel connect;
+allow pg_sidecar_t     pg_safety_ctrl_t:channel connect;
+
+# Per-process procmgr abilities (only pg_supervisor_t holds spawn + settypeid)
+allow pg_supervisor_t self:ability {
+    spawn
+    priority
+    pathspace
+    settypeid:pg_sensor_rm_t,pg_safety_ctrl_t,pg_sidecar_t
+};
+allow pg_safety_ctrl_t self:ability {
+    priority
+    event
+    pathspace
+};
+allow pg_sensor_rm_t self:ability {
+    priority
+    pathspace
+};
+allow pg_sidecar_t self:ability {
+    priority
+    pathspace
+};
