@@ -178,7 +178,7 @@ make all deploy                     # build with -Werror, stage + rename onto th
 make ml                             # dataset from the shared C model, train, evaluate, export weights
 make secpol                         # merge learned base policy + reviewed PulseGuard rules, compile
 make docs                           # regenerate the results above and site/
-python3 cockpit/server.py           # live cockpit on http://127.0.0.1:8088 (PG_HTTP_PORT=8089 if 8088 is taken)
+python3 cockpit/server.py           # live cockpit on http://127.0.0.1:8088
 ```
 
 Secure image (separate from the working one; port 2225 here):

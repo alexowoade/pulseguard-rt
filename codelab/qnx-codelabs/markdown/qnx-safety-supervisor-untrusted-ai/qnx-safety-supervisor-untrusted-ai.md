@@ -226,8 +226,6 @@ make ml
 python3 cockpit/server.py      # http://127.0.0.1:8088
 ```
 
-If port 8088 is already in use (for example by an older cockpit), pick another port: `PG_HTTP_PORT=8089 python3 cockpit/server.py`, then open http://127.0.0.1:8089.
-
 The cockpit shows live telemetry and the jitter histogram, has buttons for every fault, shows the recorded evidence, and exports a SHA-256-stamped report.
 
 ## Porting to a board
