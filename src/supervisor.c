@@ -277,7 +277,14 @@ int main(int argc, char **argv) {
      * a root process's unnamed channel). The watch thread runs at the
      * reporter's priority: 70 for safety_ctrl, at most 63 for anyone
      * unprivileged. */
-    name_attach_t *watch_att = name_attach(NULL, PG_SUPERVISOR_NAME, 0);
+    /* A previous supervisor may still be shutting down (it gives its children
+     * 200 ms to exit) and hold the name: retry for up to 3 s. */
+    name_attach_t *watch_att = NULL;
+    for (int t = 0; t < 60 && !watch_att; t++) {
+        watch_att = name_attach(NULL, PG_SUPERVISOR_NAME, 0);
+        if (!watch_att && errno == EEXIST) usleep(50000);
+        else if (!watch_att) break;
+    }
     if (!watch_att) { perror("name_attach(supervisor)"); return EXIT_FAILURE; }
     g_sup->watch_chid = watch_att->chid;
     __atomic_thread_fence(__ATOMIC_RELEASE);

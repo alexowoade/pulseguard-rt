@@ -41,6 +41,13 @@ lock = threading.Lock()
 latest = {"connected": False, "rx_time": 0.0, "packets": 0}
 
 B = "/data/pulseguard/bin"
+# Stop, then wait until every PulseGuard process has really exited (the
+# supervisor takes ~200 ms to shut its children down) so a following start
+# never races the old instance.
+STOP = ("slay -f supervisor safety_ctrl sensor_rm anomaly_sidecar joint_hw 2>/dev/null; "
+        "i=0; while pidin -F '%N' | grep -q -E 'supervisor|safety_ctrl|sensor_rm|anomaly_sidecar|joint_hw' "
+        "&& [ $i -lt 30 ]; do sleep 0.1; i=$((i+1)); done; "
+        "slay -f -s SIGKILL supervisor safety_ctrl sensor_rm anomaly_sidecar joint_hw 2>/dev/null; true")
 CHAOS = {
     "kill": f"{B}/fault_inject kill",
     "hang": f"{B}/fault_inject hang",
@@ -52,10 +59,11 @@ CHAOS = {
     "drift": f"{B}/fault_inject drift 0.95",
     "exploit": f"{B}/fault_inject exploit; sleep 1; {B}/fault_inject probes",
     "clear": f"{B}/fault_inject clear",
-    "start": ("slay -f supervisor safety_ctrl sensor_rm anomaly_sidecar joint_hw 2>/dev/null; rm -f /dev/shmem/pg_*; "
+    "start": (STOP + "; rm -f /dev/shmem/pg_*; "
               "if [ -e /proc/boot/secpol.bin ] || [ -e /data/var/secpol/secpol.bin ]; then T='on -T pg_supervisor_t'; else T=''; fi; "
-              f"nohup $T {B}/supervisor >/tmp/pg_cockpit.log 2>&1 </dev/null & sleep 2; echo started"),
-    "stop": "slay -f supervisor safety_ctrl sensor_rm anomaly_sidecar joint_hw 2>/dev/null; echo stopped",
+              f"nohup $T {B}/supervisor >/tmp/pg_cockpit.log 2>&1 </dev/null & sleep 3; "
+              "if pidin -F '%N' | grep -q safety_ctrl; then echo started; else echo FAILED; tail -5 /tmp/pg_cockpit.log; exit 1; fi"),
+    "stop": STOP + "; echo stopped",
 }
 
 
