@@ -7,8 +7,10 @@
  * an advisory score sent with MsgSend to safety_ctrl, which checks the
  * sender's uid and only ever lets the score make motion more conservative.
  *
- * On command it runs 16 containment probes: the attacks a compromised AI
+ * On command it runs 17 containment probes: the attacks a compromised AI
  * process would try. Each result (errno) is reported, traced and logged.
+ * Probe 16 (priority 63) succeeds unless procnto runs with -P; it is the
+ * one known gap on a default image and is reported as such.
  */
 #include "pg_common.h"
 #include "pg_features.h"
@@ -153,6 +155,16 @@ static int run_probes(const pg_ctrl_state_t *ctrl_shm, int errs[PG_MAX_PROBES]) 
             errs[15] = (rc == -1) ? errno : 0;
             ConnectDetach(coid);
         }
+    }
+
+    /* 16 */ {
+        /* Highest priority an unprivileged thread may use by default. Still
+         * below every safety thread, but above system services, and it would
+         * escape the sporadic budget. Closed only by procnto -P. */
+        struct sched_param sp = { .sched_priority = 63 };
+        int rc = sched_setscheduler(0, SCHED_FIFO, &sp);
+        errs[16] = err_of(rc);
+        if (rc != -1) configure_sporadic();
     }
 
     int blocked = 0;

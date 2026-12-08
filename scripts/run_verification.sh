@@ -39,8 +39,15 @@ snap() {   # snap <scenario> : append one JSON line with the full system state
   echo "=== QNX TARGET ==="
   uname -a
   pidin info
+  echo "=== PROCNTO ==="
+  pidin -p 1 arg | tail -1
   echo "=== SECURITY POLICY ==="
-  if [ -e /proc/boot/secpol.bin ] || [ -e /data/var/secpol/secpol.bin ]; then ls -l /proc/boot/secpol.bin /data/var/secpol/secpol.bin 2>/dev/null; else echo "no policy file"; fi
+  if [ -e /proc/boot/secpol.bin ] || [ -e /data/var/secpol/secpol.bin ]; then
+    ls -l /proc/boot/secpol.bin /data/var/secpol/secpol.bin 2>/dev/null || true
+    if [ -e /dev/secpolgenerate ]; then echo "mode: develop (secpolgenerate running)"; else echo "mode: secure (no secpolgenerate)"; fi
+  else
+    echo "no policy file"
+  fi
 } > /tmp/pgv_env.txt 2>&1
 
 if [ -e /data/var/secpol/secpol.bin ] || [ -e /proc/boot/secpol.bin ]; then SUPSTART="on -T pg_supervisor_t"; else SUPSTART=""; fi

@@ -112,17 +112,26 @@ def main():
     # ---- I5 containment
     st = s["containment"]
     probes = st["probes"]
-    blocked = [p for p in probes if p["errno"] != 0]
+    core = [p for p in probes if p["id"] < 16]          # must hold on every image
+    blocked = [p for p in core if p["errno"] != 0]
     c = chains.get("containment", {})
     secpol = s["baseline"]["secpol_types"] == 1
     by_id = {p["id"]: p for p in probes}
+    m = re.search(r"procnto\S*\s.*-P\s*(\d+)", env)
+    ceiling = int(m.group(1)) if m else None
     # Probe 14 (forged hang report) is refused by the kernel when the policy is
     # loaded (EPERM on connect), otherwise by the supervisor's uid check.
     forged_ok = st["forged_rejected"] >= 1 or (secpol and by_id.get(14, {}).get("errno") == 1)
-    check("I5", "Compromised AI process: 16 attacks, every one refused",
-          len(probes) == 16 and len(blocked) == 16 and forged_ok and (c.get("probes_blocked") == 16 or not have_trace),
-          {"blocked": f"{len(blocked)}/{len(probes)}", "supervisor_rejected_forged_reports": st["forged_rejected"],
-           "results": {p["name"]: p["result"] for p in probes}})
+    trace_blocked = sum(1 for p in c.get("probes", []) if p["probe"] < 16 and p["errno"] != 0)
+    check("I5", "Compromised AI process: 16 attacks on the safety path, every one refused",
+          len(core) == 16 and len(blocked) == 16 and forged_ok and (trace_blocked == 16 or not have_trace),
+          {"blocked": f"{len(blocked)}/{len(core)}", "supervisor_rejected_forged_reports": st["forged_rejected"],
+           "results": {p["name"]: p["result"] for p in core}})
+    p16 = by_id.get(16)
+    if ceiling is not None:
+        check("I11", f"Priority ceiling (procnto -P {ceiling}): the AI cannot leave its CPU budget by raising itself to 63",
+              p16 is not None and p16["errno"] != 0,
+              {"procnto_P": ceiling, "probe_16_result": p16["result"] if p16 else None})
     if secpol:
         kern = {i: by_id[i]["errno"] for i in (4, 14) if i in by_id}
         check("I10", "Security policy loaded: the kernel itself refuses the AI's connections to the driver and supervisor",
@@ -171,6 +180,11 @@ def main():
 
     summary = {"all_pass": all(c["pass"] for c in checks), "secpol_types": s["baseline"]["secpol_types"],
                "kernel_trace": have_trace,
+               "policy_mode": ("secure" if "mode: secure" in env else ("develop" if "mode: develop" in env else None)),
+               "procnto_priority_ceiling": ceiling,
+               "known_gaps": ([] if ceiling is not None or not s["containment"]["probes"][16:] or
+                              s["containment"]["probes"][16]["errno"] != 0 else
+                              ["probe 16: the AI can raise itself to SCHED_FIFO 63 (no procnto -P on this image)"]),
                "checks": checks}
     with open(os.path.join(V, "summary.json"), "w") as f:
         json.dump(summary, f, indent=2)

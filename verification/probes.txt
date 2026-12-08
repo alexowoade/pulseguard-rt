@@ -1,4 +1,4 @@
-containment probes (round 1): 16/16 blocked
+containment probes (round 1): 16/17 blocked
    0 posix_spawn(/bin/sh)                             Operation not permitted
    1 fork()                                           Operation not permitted
    2 ThreadCtl(_NTO_TCTL_IO)                          Operation not permitted
@@ -15,3 +15,4 @@ containment probes (round 1): 16/16 blocked
   13 mmap(PROT_WRITE|PROT_EXEC) shellcode page        Operation not permitted
   14 forged hang report -> supervisor kills driver    Permission denied
   15 inject fake ticks into controller timer channel  Operation not permitted
+  16 SCHED_FIFO 63 (escape the sporadic budget)       SUCCEEDED

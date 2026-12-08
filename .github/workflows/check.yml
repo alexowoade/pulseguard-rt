@@ -1,0 +1,32 @@
+# Runs without QNX: checks that the recorded evidence is intact, that every
+# published number still follows from it, and that the host-side tools work.
+name: check
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: sudo apt-get update -q && sudo apt-get install -y -q python3-numpy gcc
+      - name: Evidence bundle hashes
+        run: |
+          (cd verification && sha256sum -c SHA256SUMS.txt)
+          (cd verification/secure && sha256sum -c SHA256SUMS.txt)
+      - name: Invariants recomputed from the recorded files
+        run: |
+          python3 scripts/check_invariants.py
+          PG_VERIFY_OUT=verification/secure python3 scripts/check_invariants.py
+          git diff --exit-code verification/summary.json verification/secure/summary.json
+      - name: README results and site match the evidence
+        run: |
+          python3 scripts/build_docs.py
+          git diff --exit-code README.md site/index.html
+      - name: Host tests (telemetry layout, trace parser, dataset, hashes)
+        run: make check
+      - name: Linux side of the benchmark builds from the same source
+        run: gcc -std=gnu11 -Wall -Wextra -Werror -O2 bench/rt_bench.c -o /tmp/rt_bench -lm -lpthread

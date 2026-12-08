@@ -1,0 +1,26 @@
+#!/bin/bash
+# mkqnximage option: --pg-prio-ceiling=<n>|no
+# Copy to <image>/local/opt_scripts/. Passes "procnto -P n" so unprivileged
+# threads may only use priorities 1..n-1. PulseGuard-RT uses 16: the AI
+# sidecar (prio 15 -> 5) fits, and no non-root process can climb to 63.
+function brief() { echo "--pg-prio-ceiling=[no|<priority>]"; }
+function help() {
+    brief
+    echo "    Pass -P <priority> to procnto: unprivileged threads get 1..priority-1. Default no (QNX default 64)."
+}
+function validate() {
+    if [ "$OPT_PG_PRIO_CEILING" != no ] && ! [[ "$OPT_PG_PRIO_CEILING" =~ ^[0-9]+$ ]]; then
+        echo "--pg-prio-ceiling must be no or a number"; exit 1
+    fi
+    exit 0
+}
+function configure() {
+    rm -f output/option_files/options.opt_pg_prio_ceiling
+    if [ "$OPT_PG_PRIO_CEILING" != no ]; then
+        echo "PROC_OPTIONS=\"-P $OPT_PG_PRIO_CEILING\"" > output/option_files/options.opt_pg_prio_ceiling
+    fi
+    exit 0
+}
+case "$1" in
+    brief) brief;; help) help;; validate) validate;; configure) configure;; default) echo no;;
+esac

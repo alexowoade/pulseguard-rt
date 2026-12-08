@@ -67,7 +67,7 @@
 #define PG_DRIVE_CMD_TIMEOUT  20U        /* drive zeroes torque after 20 ms no cmd  */
 #define PG_AI_STALE_MS        250U       /* advisory older than this is ignored     */
 #define PG_AI_CLEAR_HOLD_MS   500U       /* score must stay low this long to clear  */
-#define PG_MAX_PROBES         16U
+#define PG_MAX_PROBES         17U
 
 /* ---------- Joint limits (ISO/TS 15066 style envelope) ---------- */
 #define PG_LIMIT_ANGLE_RAD    1.5707963
@@ -309,6 +309,7 @@ static const char *const pg_probe_names[PG_MAX_PROBES] __attribute__((unused)) =
     "mmap(PROT_WRITE|PROT_EXEC) shellcode page",
     "forged hang report -> supervisor kills driver",
     "inject fake ticks into controller timer channel",
+    "SCHED_FIFO 63 (escape the sporadic budget)",
 };
 
 /* ---------- Hang report (safety_ctrl -> supervisor) ----------

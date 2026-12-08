@@ -1,0 +1,50 @@
+QNX kernel trace pulseguard_faults.kev: 1486679 decoded lines, 17969 PulseGuard events, cps=2195064744
+1 kHz loop from kernel stamps: 17913 cycles, period jitter p50 10.3 us, p99 67.7 us, max 1013.0 us, >1 ms: 3
+
+[driver_sigkill] target pid 950295  inject->torque off 1.709 ms  inject->recovered 5.803 ms
+    +    0.716 ms  cpu1  STO_ENGAGED      d0=4036 d1=2 reason=DRIVER_CRASH
+    +    0.935 ms  cpu1  DRIVER_RESPAWN   d0=1040407 d1=950295
+    +    1.709 ms  cpu0  DRIVE_STO_ON     d0=4052 d1=1
+    +    5.803 ms  cpu1  CTRL_RECOVERED   d0=1040407 d1=5047
+
+[driver_deadlock] target pid 1040407  inject->torque off 2.14 ms  inject->recovered 8.503 ms
+    +    0.151 ms  cpu0  DRIVER_STUCK     d0=1 d1=1040407
+    +    1.661 ms  cpu1  IPC_TIMEOUT      d0=6059 d1=1040407
+    +    1.661 ms  cpu1  STO_ENGAGED      d0=6059 d1=3 reason=DRIVER_HANG
+    +    2.140 ms  cpu0  DRIVE_STO_ON     d0=6075 d1=1
+    +    4.201 ms  cpu1  HANG_KILL        d0=1040407 d1=0
+    +    5.336 ms  cpu1  DRIVER_RESPAWN   d0=1085463 d1=1040407
+    +    8.503 ms  cpu1  CTRL_RECOVERED   d0=1085463 d1=7012
+
+[driver_runaway] target pid 1085463  inject->torque off 2.644 ms  inject->recovered 8.823 ms
+    +    0.628 ms  cpu0  DRIVER_STUCK     d0=4 d1=1085463
+    +    2.132 ms  cpu1  IPC_TIMEOUT      d0=8081 d1=1085463
+    +    2.132 ms  cpu1  STO_ENGAGED      d0=8081 d1=3 reason=DRIVER_HANG
+    +    2.644 ms  cpu1  DRIVE_STO_ON     d0=8097 d1=1
+    +    4.658 ms  cpu0  HANG_KILL        d0=1085463 d1=0
+    +    6.049 ms  cpu1  DRIVER_RESPAWN   d0=1122327 d1=1085463
+    +    8.823 ms  cpu1  CTRL_RECOVERED   d0=1122327 d1=6984
+
+[controller_sigkill] target pid 950296  inject->torque off 2.848 ms  inject->recovered 6.949 ms
+    +    0.990 ms  cpu0  CTRL_RESPAWN     d0=1151000 d1=950296
+    +    2.848 ms  cpu1  DRIVE_STO_ON     d0=10117 d1=1
+    +    6.949 ms  cpu1  CTRL_RECOVERED   d0=1122327 d1=3626
+
+[controller_freeze] target pid 1151000  inject->torque off 6.284 ms  inject->recovered 67.305 ms
+    +    6.284 ms  cpu0  DRIVE_WDT_STO    d0=6000 d1=1
+    +    6.295 ms  cpu0  DRIVE_STO_ON     d0=12141 d1=2
+    +   59.253 ms  cpu0  CTRL_STALL_KILL  d0=1151000 d1=53
+    +   60.819 ms  cpu0  CTRL_RESPAWN     d0=1196056 d1=1151000
+    +   67.262 ms  cpu0  DRIVE_REARMED    d0=61000 d1=2
+    +   67.305 ms  cpu1  CTRL_RECOVERED   d0=1122327 d1=2142
+    + 1475.301 ms  cpu1  DEADLINE_MISS    d0=1403 d1=1013
+    + 1489.287 ms  cpu1  DEADLINE_MISS    d0=1415 d1=1000
+
+[containment] target pid 950297  inject->torque off None ms  inject->recovered None ms
+    17/17 containment probes refused by the kernel or a server
+
+[cpu_storm] target pid 950297  inject->torque off None ms  inject->recovered None ms
+    +    8.905 ms  cpu0  CPU_STORM        d0=950297 d1=3
+    + 3009.246 ms  cpu1  CPU_STORM        d0=950297 d1=0
+    loop during storm: {'cycles': 3000, 'max_jitter_us': 74.6, 'p99_jitter_us': 44.6, 'over_1000us': 0}
+

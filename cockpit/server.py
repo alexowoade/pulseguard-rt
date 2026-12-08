@@ -103,7 +103,7 @@ def rtext(name, limit=200):
 def evidence():
     return {
         "summary": rjson("summary.json"),
-        "summary_secpol": rjson("secpol/summary.json"),
+        "summary_secure": rjson("secure/summary.json"),
         "causal": rjson("causal_timeline.json"),
         "bench": rjson("benchmarks.json"),
         "ml": rjson("ml_metrics.json"),

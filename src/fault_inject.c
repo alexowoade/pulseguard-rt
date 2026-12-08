@@ -10,7 +10,7 @@
  *   storm [s]   AI sidecar burns 100% CPU for s seconds
  *   wear [sev]  physical bearing wear in the drive
  *   drift [sev] physical encoder drift in the drive
- *   exploit     AI sidecar runs the 16 containment probes
+ *   exploit     AI sidecar runs the 17 containment probes
  *   clear       remove all injected faults
  *   status      one-line system status (key=value)
  *   probes      table of the last containment probe results
@@ -122,14 +122,15 @@ static void print_json(void) {
            "\"max_jitter_us\":%.1f,\"max_exec_us\":%.1f,\"last_recovery_ms\":%.2f,"
            "\"drive_sto\":%u,\"wdt_trips\":%u,\"wdt_reaction_ms\":%.1f,\"ctrl_outage_ms\":%.1f,"
            "\"ai_score\":%.3f,\"ai_fresh\":%u,\"ai_accepted\":%llu,\"ai_rejected\":%llu,"
-           "\"secpol_types\":%u,\"jit_hist\":[",
+           "\"secpol_types\":%u,\"pids\":{\"supervisor\":%d,\"joint_hw\":%d,\"sensor_rm\":%d,\"safety_ctrl\":%d,\"anomaly_sidecar\":%d},\"jit_hist\":[",
            (unsigned long long)st.cycle_seq, st.safety_state, st.sto_active, st.sto_reason, st.active_fault,
            sup.respawn_sensor, sup.respawn_ctrl, sup.hang_kills, sup.forged_hang_rejected,
            sup.crashloop_lockouts, sup.ctrl_stall_kills, (unsigned long long)st.ipc_timeouts, (unsigned long long)st.ipc_errors,
            (unsigned long long)st.deadline_misses, (unsigned long long)st.late_replies, st.max_jitter_us, st.max_exec_us, st.last_recovery_ms,
            hw.sto_engaged, hw.wdt_trips, hw.last_wdt_reaction_ms, hw.last_ctrl_outage_ms,
            st.ai_score, st.ai_fresh, (unsigned long long)st.ai_msgs_accepted,
-           (unsigned long long)st.ai_msgs_rejected, sup.secpol_types);
+           (unsigned long long)st.ai_msgs_rejected, sup.secpol_types,
+           sup.pid_supervisor, sup.pid_joint_hw, sup.pid_sensor, sup.pid_ctrl, sup.pid_sidecar);
     for (int i = 0; i < PG_JIT_BUCKETS; i++) printf("%s%llu", i ? "," : "", (unsigned long long)st.jit_hist[i]);
     printf("],\"probes\":[");
     for (unsigned i = 0; i < PG_MAX_PROBES; i++)

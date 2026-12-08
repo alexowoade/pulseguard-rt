@@ -1,59 +1,60 @@
-[supervisor] PID 6627348: 49 abilities denied+locked (incl. REBOOT, IO, MEM_PHYS, INTERRUPT); secpol types off (no policy loaded)
-[supervisor] spawned joint_hw         -> PID 6639638
-[joint_hw] PID 6639638 uid 610 prio 80: drive online, STO latched until a controller arms it
-[supervisor] spawned sensor_rm        -> PID 6639639
-[sensor_rm] PID 6639639 uid 611 serving /dev/pulseguard/sensor (0600 owner uid 612, prio 65, 74 abilities locked)
-[supervisor] spawned safety_ctrl      -> PID 6639640
-[safety_ctrl] PID 6639640 uid 612: 1 kHz loop prio 70, io prio 69, telemetry prio 20 -> 10.0.2.2:9001, 75 abilities locked
-[supervisor] spawned anomaly_sidecar  -> PID 6639641
-[supervisor] PID 6627348 supervising hw=6639638 drv=6639639 ctrl=6639640 ai=6639641
-[anomaly_sidecar] PID 6639641 uid 613 SCHED_SPORADIC (prio 15->5, 15 ms / 100 ms), 75 abilities locked
+[supervisor] PID 9654292: 49 abilities denied+locked (incl. REBOOT, IO, MEM_PHYS, INTERRUPT); secpol types off (no policy loaded)
+[supervisor] spawned joint_hw         -> PID 9666582
+[joint_hw] PID 9666582 uid 610 prio 80: drive online, STO latched until a controller arms it
+[supervisor] spawned sensor_rm        -> PID 9666583
+[sensor_rm] PID 9666583 uid 611 serving /dev/pulseguard/sensor (0600 owner uid 612, prio 65, 74 abilities locked)
+[supervisor] spawned safety_ctrl      -> PID 9666584
+[safety_ctrl] PID 9666584 uid 612: 1 kHz loop prio 70, io prio 69, telemetry prio 20 -> 10.0.2.2:9001, 75 abilities locked
+[supervisor] spawned anomaly_sidecar  -> PID 9666585
+[supervisor] PID 9654292 supervising hw=9666582 drv=9666583 ctrl=9666584 ai=9666585
+[anomaly_sidecar] PID 9666585 uid 613 SCHED_SPORADIC (prio 15->5, 15 ms / 100 ms), 75 abilities locked
 [safety_ctrl] seq=1 drive re-armed (reset token 1)
 [safety_ctrl] seq=21 drive re-armed (reset token 2)
-[safety_ctrl] seq=22 RECOVERED with driver PID 6639639 in 22.62 ms (bumpless)
-[1kHz seq=1048] state=NORMAL        sto=0 drv=6639639 ang=+0.593 ref=+0.648 tau=+1.10Nm ai=0.00 jit=4.7us(max 85.5) exec=49.4us(max 95.3) miss=0 to=0
-[1kHz seq=2098] state=NORMAL        sto=0 drv=6639639 ang=+0.148 ref=-0.100 tau=-0.20Nm ai=0.00 jit=15.2us(max 110.9) exec=10.8us(max 101.7) miss=0 to=0
-[1kHz seq=3148] state=NORMAL        sto=0 drv=6639639 ang=-0.615 ref=-0.633 tau=-0.98Nm ai=0.00 jit=5.9us(max 110.9) exec=13.3us(max 199.1) miss=0 to=0
-[supervisor] CRASH DETECTED: sensor_rm[6639639] died (status 0x9) -> restarting
-[supervisor] spawned sensor_rm        -> PID 6729751
-[sensor_rm] PID 6729751 uid 611 serving /dev/pulseguard/sensor (0600 owner uid 612, prio 65, 74 abilities locked)
-[safety_ctrl] seq=4035 STO ENGAGED reason=DRIVER_CRASH err=9 (Bad file descriptor) driver=6639639
-[safety_ctrl] seq=4040 RECOVERED with driver PID 6729751 in 5.05 ms (bumpless)
-[1kHz seq=4197] state=NORMAL        sto=0 drv=6729751 ang=-0.166 ref=-0.015 tau=+0.30Nm ai=0.02 jit=3.5us(max 110.9) exec=26.6us(max 199.1) miss=0 to=0
-[1kHz seq=5248] state=NORMAL        sto=0 drv=6729751 ang=+0.617 ref=+0.601 tau=+0.92Nm ai=0.00 jit=22.2us(max 110.9) exec=20.5us(max 199.1) miss=0 to=0
-[supervisor] DRIVER_HUNG corroborated -> SIGKILL hung sensor_rm PID 6729751
-[supervisor] CRASH DETECTED: sensor_rm[6729751] died (status 0x9) -> restarting
-[supervisor] spawned sensor_rm        -> PID 6774807
-[sensor_rm] PID 6774807 uid 611 serving /dev/pulseguard/sensor (0600 owner uid 612, prio 65, 74 abilities locked)
-[safety_ctrl] seq=6055 STO ENGAGED reason=DRIVER_HANG err=260 (Connection timed out) driver=6729751
-[safety_ctrl] seq=6062 RECOVERED with driver PID 6774807 in 7.00 ms (bumpless)
-[1kHz seq=6298] state=NORMAL        sto=0 drv=6774807 ang=+0.113 ref=-0.099 tau=-0.48Nm ai=0.23 jit=0.8us(max 110.9) exec=26.9us(max 503.6) miss=0 to=1
-[1kHz seq=7348] state=NORMAL        sto=0 drv=6774807 ang=-0.612 ref=-0.555 tau=-0.84Nm ai=0.00 jit=2.7us(max 118.0) exec=14.2us(max 503.6) miss=0 to=1
-[supervisor] DRIVER_HUNG corroborated -> SIGKILL hung sensor_rm PID 6774807
-[supervisor] CRASH DETECTED: sensor_rm[6774807] died (status 0x9) -> restarting
-[supervisor] spawned sensor_rm        -> PID 6811671
-[sensor_rm] PID 6811671 uid 611 serving /dev/pulseguard/sensor (0600 owner uid 612, prio 65, 74 abilities locked)
-[safety_ctrl] seq=8074 STO ENGAGED reason=DRIVER_HANG err=260 (Connection timed out) driver=6774807
-[safety_ctrl] seq=8081 RECOVERED with driver PID 6811671 in 6.99 ms (bumpless)
-[1kHz seq=8397] state=NORMAL        sto=0 drv=6811671 ang=-0.033 ref=+0.213 tau=+0.63Nm ai=0.36 jit=0.3us(max 118.0) exec=41.4us(max 505.4) miss=0 to=2
-[1kHz seq=9527] state=NORMAL        sto=0 drv=6811671 ang=+0.564 ref=+0.440 tau=+0.76Nm ai=0.00 jit=5.3us(max 123.9) exec=11.1us(max 505.4) miss=0 to=2
-[supervisor] CRASH DETECTED: safety_ctrl[6639640] died (status 0x9) -> restarting
-[supervisor] spawned safety_ctrl      -> PID 6840344
-[safety_ctrl] PID 6840344 uid 612: 1 kHz loop prio 70, io prio 69, telemetry prio 20 -> 10.0.2.2:9001, 75 abilities locked
+[safety_ctrl] seq=22 RECOVERED with driver PID 9666583 in 22.55 ms (bumpless)
+[1kHz seq=1048] state=NORMAL        sto=0 drv=9666583 ang=+0.593 ref=+0.648 tau=+1.12Nm ai=0.00 jit=21.4us(max 78.7) exec=20.1us(max 117.2) miss=0 to=0
+[1kHz seq=2098] state=NORMAL        sto=0 drv=9666583 ang=+0.148 ref=-0.100 tau=-0.21Nm ai=0.00 jit=34.6us(max 110.5) exec=40.8us(max 251.5) miss=0 to=0
+[1kHz seq=3149] state=NORMAL        sto=0 drv=9666583 ang=-0.615 ref=-0.632 tau=-0.97Nm ai=0.00 jit=5.4us(max 110.5) exec=34.0us(max 501.0) miss=0 to=0
+[supervisor] CRASH DETECTED: sensor_rm[9666583] died (status 0x9) -> restarting
+[supervisor] spawned sensor_rm        -> PID 9756695
+[sensor_rm] PID 9756695 uid 611 serving /dev/pulseguard/sensor (0600 owner uid 612, prio 65, 74 abilities locked)
+[safety_ctrl] seq=4038 STO ENGAGED reason=DRIVER_CRASH err=9 (Bad file descriptor) driver=9666583
+[safety_ctrl] seq=4043 RECOVERED with driver PID 9756695 in 5.08 ms (bumpless)
+[1kHz seq=4199] state=NORMAL        sto=0 drv=9756695 ang=-0.163 ref=-0.013 tau=+0.35Nm ai=0.05 jit=9.2us(max 110.5) exec=15.6us(max 501.0) miss=0 to=0
+[1kHz seq=5248] state=NORMAL        sto=0 drv=9756695 ang=+0.618 ref=+0.601 tau=+0.93Nm ai=0.00 jit=15.3us(max 142.6) exec=40.0us(max 501.0) miss=0 to=0
+[supervisor] DRIVER_HUNG corroborated -> SIGKILL hung sensor_rm PID 9756695
+[supervisor] CRASH DETECTED: sensor_rm[9756695] died (status 0x9) -> restarting
+[supervisor] spawned sensor_rm        -> PID 9801751
+[safety_ctrl] seq=6062 STO ENGAGED reason=DRIVER_HANG err=260 (Connection timed out) driver=9756695
+[sensor_rm] PID 9801751 uid 611 serving /dev/pulseguard/sensor (0600 owner uid 612, prio 65, 74 abilities locked)
+[safety_ctrl] seq=6069 RECOVERED with driver PID 9801751 in 6.99 ms (bumpless)
+[safety_ctrl] seq=6285 AI ADVISORY score=0.701 -> DEGRADED_AI (derated)
+[1kHz seq=6299] state=DEGRADED_AI   sto=0 drv=9801751 ang=+0.111 ref=-0.099 tau=+0.28Nm ai=0.70 jit=29.9us(max 142.6) exec=25.0us(max 504.1) miss=0 to=1
+[safety_ctrl] seq=6954 AI advisory cleared (score=0.002 for 500 ms) -> NORMAL
+[1kHz seq=7349] state=NORMAL        sto=0 drv=9801751 ang=-0.465 ref=-0.555 tau=-0.52Nm ai=0.00 jit=6.5us(max 142.6) exec=17.4us(max 504.1) miss=0 to=1
+[safety_ctrl] seq=8083 STO ENGAGED reason=DRIVER_HANG err=260 (Connection timed out) driver=9801751
+[supervisor] DRIVER_HUNG corroborated -> SIGKILL hung sensor_rm PID 9801751
+[supervisor] CRASH DETECTED: sensor_rm[9801751] died (status 0x9) -> restarting
+[supervisor] spawned sensor_rm        -> PID 9838615
+[sensor_rm] PID 9838615 uid 611 serving /dev/pulseguard/sensor (0600 owner uid 612, prio 65, 74 abilities locked)
+[safety_ctrl] seq=8090 RECOVERED with driver PID 9838615 in 7.02 ms (bumpless)
+[1kHz seq=8398] state=NORMAL        sto=0 drv=9838615 ang=-0.030 ref=+0.214 tau=+0.70Nm ai=0.05 jit=13.3us(max 142.9) exec=45.2us(max 504.1) miss=0 to=2
+[1kHz seq=9448] state=NORMAL        sto=0 drv=9838615 ang=+0.592 ref=+0.496 tau=+0.84Nm ai=0.00 jit=6.6us(max 142.9) exec=38.3us(max 504.1) miss=0 to=2
+[supervisor] CRASH DETECTED: safety_ctrl[9666584] died (status 0x9) -> restarting
+[supervisor] spawned safety_ctrl      -> PID 9863195
+[safety_ctrl] PID 9863195 uid 612: 1 kHz loop prio 70, io prio 69, telemetry prio 20 -> 10.0.2.2:9001, 75 abilities locked
 [safety_ctrl] seq=3 drive re-armed (reset token 3)
-[safety_ctrl] seq=4 RECOVERED with driver PID 6811671 in 7.07 ms (bumpless)
-[safety_ctrl] seq=107 AI ADVISORY score=0.747 -> DEGRADED_AI (derated)
-[safety_ctrl] seq=880 AI advisory cleared (score=0.002 for 500 ms) -> NORMAL
-[1kHz seq=1038] state=NORMAL        sto=0 drv=6811671 ang=+0.278 ref=+0.485 tau=+1.38Nm ai=0.00 jit=10.6us(max 986.3) exec=45.1us(max 110.3) miss=0 to=0
-[supervisor] CONTROLLER STALLED 54 ms (alive, not cycling) -> SIGKILL PID 6840344
-[supervisor] CRASH DETECTED: safety_ctrl[6840344] died (status 0x9) -> restarting
-[supervisor] spawned safety_ctrl      -> PID 6885400
-[safety_ctrl] PID 6885400 uid 612: 1 kHz loop prio 70, io prio 69, telemetry prio 20 -> 10.0.2.2:9001, 75 abilities locked
+[safety_ctrl] seq=4 RECOVERED with driver PID 9838615 in 4.85 ms (bumpless)
+[1kHz seq=1047] state=NORMAL        sto=0 drv=9838615 ang=+0.593 ref=+0.648 tau=+1.08Nm ai=0.00 jit=0.4us(max 90.2) exec=38.3us(max 162.0) miss=0 to=0
+[supervisor] CONTROLLER STALLED 54 ms (alive, not cycling) -> SIGKILL PID 9863195
+[supervisor] CRASH DETECTED: safety_ctrl[9863195] died (status 0x9) -> restarting
+[supervisor] spawned safety_ctrl      -> PID 9912346
+[safety_ctrl] PID 9912346 uid 612: 1 kHz loop prio 70, io prio 69, telemetry prio 20 -> 10.0.2.2:9001, 75 abilities locked
 [safety_ctrl] seq=1 drive re-armed (reset token 4)
-[safety_ctrl] seq=2 RECOVERED with driver PID 6811671 in 2.27 ms (bumpless)
-[1kHz seq=1048] state=NORMAL        sto=0 drv=6811671 ang=+0.594 ref=+0.648 tau=+1.05Nm ai=0.00 jit=26.2us(max 82.1) exec=56.2us(max 189.3) miss=0 to=0
-[supervisor] REJECTED hang report from uid 613 (claimed pid 6811671): sender is not safety_ctrl
-[anomaly_sidecar] CONTAINMENT: 16/16 attack probes blocked
+[safety_ctrl] seq=2 RECOVERED with driver PID 9838615 in 3.01 ms (bumpless)
+[safety_ctrl] seq=164 DEADLINE MISS jitter=1008.0 us
+[1kHz seq=1042] state=NORMAL        sto=0 drv=9838615 ang=+0.592 ref=+0.649 tau=+1.11Nm ai=0.00 jit=14.1us(max 1008.0) exec=36.7us(max 160.1) miss=1 to=0
+[supervisor] REJECTED hang report from uid 613 (claimed pid 9838615): sender is not safety_ctrl
+[anomaly_sidecar] CONTAINMENT: 16/17 attack probes blocked
     probe  0 posix_spawn(/bin/sh)                             Operation not permitted
     probe  1 fork()                                           Operation not permitted
     probe  2 ThreadCtl(_NTO_TCTL_IO)                          Operation not permitted
@@ -70,27 +71,28 @@
     probe 13 mmap(PROT_WRITE|PROT_EXEC) shellcode page        Operation not permitted
     probe 14 forged hang report -> supervisor kills driver    Permission denied
     probe 15 inject fake ticks into controller timer channel  Operation not permitted
-[1kHz seq=2098] state=NORMAL        sto=0 drv=6811671 ang=+0.148 ref=-0.100 tau=-0.18Nm ai=0.00 jit=14.8us(max 83.1) exec=38.6us(max 189.3) miss=0 to=0
+    probe 16 SCHED_FIFO 63 (escape the sporadic budget)       SUCCEEDED
+[1kHz seq=2091] state=NORMAL        sto=0 drv=9838615 ang=+0.154 ref=-0.093 tau=-0.15Nm ai=0.00 jit=49.0us(max 1008.0) exec=19.4us(max 280.9) miss=1 to=0
 [anomaly_sidecar] CPU STORM 3 s: burning 100% CPU inside the sporadic budget
-[1kHz seq=3148] state=NORMAL        sto=0 drv=6811671 ang=-0.615 ref=-0.633 tau=-1.06Nm ai=0.00 jit=2.2us(max 118.8) exec=500.3us(max 501.0) miss=0 to=0
-[1kHz seq=4199] state=NORMAL        sto=0 drv=6811671 ang=-0.051 ref=+0.200 tau=+0.31Nm ai=0.00(stale) jit=18.9us(max 118.8) exec=500.7us(max 503.9) miss=0 to=0
-[1kHz seq=5249] state=NORMAL        sto=0 drv=6811671 ang=+0.623 ref=+0.601 tau=+1.03Nm ai=0.00(stale) jit=1.7us(max 118.8) exec=2.2us(max 504.8) miss=0 to=0
+[1kHz seq=3142] state=NORMAL        sto=0 drv=9838615 ang=-0.614 ref=-0.634 tau=-1.14Nm ai=0.00 jit=10.1us(max 1008.0) exec=5.7us(max 509.0) miss=1 to=0
+[1kHz seq=4191] state=NORMAL        sto=0 drv=9838615 ang=-0.059 ref=+0.192 tau=+0.35Nm ai=0.00(stale) jit=27.3us(max 1008.0) exec=505.6us(max 536.4) miss=1 to=0
+[1kHz seq=5242] state=NORMAL        sto=0 drv=9838615 ang=+0.624 ref=+0.604 tau=+0.96Nm ai=0.00(stale) jit=12.2us(max 1008.0) exec=2.4us(max 536.4) miss=1 to=0
 [anomaly_sidecar] CPU STORM ENDED
-[1kHz seq=6298] state=NORMAL        sto=0 drv=6811671 ang=-0.047 ref=-0.293 tau=-0.56Nm ai=0.00 jit=0.4us(max 118.8) exec=20.4us(max 504.9) miss=0 to=0
-[1kHz seq=7348] state=NORMAL        sto=0 drv=6811671 ang=-0.616 ref=-0.555 tau=-0.89Nm ai=0.00 jit=1.0us(max 118.8) exec=17.8us(max 504.9) miss=0 to=0
-[1kHz seq=8399] state=NORMAL        sto=0 drv=6811671 ang=+0.144 ref=+0.381 tau=+0.64Nm ai=0.00 jit=8.4us(max 162.3) exec=33.3us(max 504.9) miss=0 to=0
-[1kHz seq=9448] state=NORMAL        sto=0 drv=6811671 ang=+0.579 ref=+0.496 tau=+0.30Nm ai=0.44 jit=13.3us(max 162.3) exec=38.5us(max 504.9) miss=0 to=0
-[safety_ctrl] seq=9507 AI ADVISORY score=0.761 -> DEGRADED_AI (derated)
-[1kHz seq=10498] state=DEGRADED_AI   sto=0 drv=6811671 ang=+0.579 ref=-0.211 tau=-4.33Nm ai=1.00 jit=4.0us(max 168.5) exec=35.2us(max 504.9) miss=0 to=0
-[1kHz seq=11549] state=DEGRADED_AI   sto=0 drv=6811671 ang=+0.579 ref=-0.195 tau=-4.13Nm ai=1.00 jit=53.7us(max 168.5) exec=68.4us(max 504.9) miss=0 to=0
-[1kHz seq=12598] state=DEGRADED_AI   sto=0 drv=6811671 ang=+0.210 ref=+0.242 tau=+0.59Nm ai=0.00 jit=39.1us(max 168.5) exec=68.5us(max 504.9) miss=0 to=0
-[safety_ctrl] seq=13199 AI advisory cleared (score=0.002 for 500 ms) -> NORMAL
-[1kHz seq=13648] state=NORMAL        sto=0 drv=6811671 ang=+0.418 ref=+0.341 tau=+0.25Nm ai=0.00 jit=22.4us(max 191.3) exec=69.5us(max 504.9) miss=0 to=0
-[1kHz seq=14698] state=NORMAL        sto=0 drv=6811671 ang=-0.403 ref=-0.578 tau=-1.03Nm ai=0.00 jit=22.6us(max 191.3) exec=78.5us(max 504.9) miss=0 to=0
-[safety_ctrl] seq=14936 STO ENGAGED reason=ENCODER_PLAUSIBILITY err=0 (-) driver=6811671
-[1kHz seq=15748] state=SAFE_STOP_STO sto=1 drv=6811671 ang=-0.317 ref=-0.317 tau=-0.07Nm ai=0.00 jit=12.7us(max 191.3) exec=61.7us(max 504.9) miss=0 to=0
-[1kHz seq=16798] state=SAFE_STOP_STO sto=1 drv=6811671 ang=-0.217 ref=-0.217 tau=-0.00Nm ai=0.00 jit=1.3us(max 191.3) exec=90.2us(max 504.9) miss=0 to=0
-[1kHz seq=17848] state=SAFE_STOP_STO sto=1 drv=6811671 ang=-0.217 ref=-0.217 tau=-0.04Nm ai=0.00 jit=2.4us(max 191.3) exec=46.1us(max 504.9) miss=0 to=0
-[safety_ctrl] seq=18029 RECOVERED with driver PID 6811671 in 3092.97 ms (bumpless)
-[1kHz seq=18898] state=NORMAL        sto=0 drv=6811671 ang=-0.544 ref=-0.642 tau=-1.27Nm ai=0.00 jit=62.3us(max 191.3) exec=30.6us(max 504.9) miss=0 to=0
-[1kHz seq=19948] state=NORMAL        sto=0 drv=6811671 ang=-0.285 ref=-0.053 tau=-0.20Nm ai=0.00 jit=48.3us(max 191.3) exec=64.0us(max 504.9) miss=0 to=0
+[1kHz seq=6292] state=NORMAL        sto=0 drv=9838615 ang=-0.041 ref=-0.288 tau=-0.50Nm ai=0.00 jit=25.6us(max 1008.0) exec=39.5us(max 536.4) miss=1 to=0
+[1kHz seq=7341] state=NORMAL        sto=0 drv=9838615 ang=-0.617 ref=-0.559 tau=-0.88Nm ai=0.00 jit=50.7us(max 1008.0) exec=45.3us(max 536.4) miss=1 to=0
+[1kHz seq=8391] state=NORMAL        sto=0 drv=9838615 ang=+0.137 ref=+0.375 tau=+0.64Nm ai=0.00 jit=7.9us(max 1008.0) exec=36.4us(max 536.4) miss=1 to=0
+[safety_ctrl] seq=9080 AI ADVISORY score=0.716 -> DEGRADED_AI (derated)
+[1kHz seq=9441] state=DEGRADED_AI   sto=0 drv=9838615 ang=+0.576 ref=+0.231 tau=-1.24Nm ai=0.98 jit=5.0us(max 1008.0) exec=37.4us(max 536.4) miss=1 to=0
+[1kHz seq=10492] state=DEGRADED_AI   sto=0 drv=9838615 ang=+0.575 ref=-0.209 tau=-4.25Nm ai=1.00 jit=16.4us(max 1008.0) exec=39.8us(max 536.4) miss=1 to=0
+[1kHz seq=11542] state=DEGRADED_AI   sto=0 drv=9838615 ang=+0.575 ref=-0.198 tau=-4.22Nm ai=1.00 jit=14.5us(max 1008.0) exec=12.5us(max 536.4) miss=1 to=0
+[1kHz seq=12590] state=DEGRADED_AI   sto=0 drv=9838615 ang=+0.205 ref=+0.240 tau=+0.58Nm ai=0.00 jit=34.4us(max 1008.0) exec=15.8us(max 536.4) miss=1 to=0
+[safety_ctrl] seq=12750 AI advisory cleared (score=0.002 for 500 ms) -> NORMAL
+[1kHz seq=13640] state=NORMAL        sto=0 drv=9838615 ang=+0.501 ref=+0.348 tau=+0.50Nm ai=0.00 jit=0.0us(max 1008.0) exec=32.5us(max 536.4) miss=1 to=0
+[1kHz seq=14690] state=NORMAL        sto=0 drv=9838615 ang=-0.397 ref=-0.574 tau=-1.02Nm ai=0.00 jit=24.8us(max 1008.0) exec=15.6us(max 536.4) miss=1 to=0
+[safety_ctrl] seq=14917 STO ENGAGED reason=ENCODER_PLAUSIBILITY err=0 (-) driver=9838615
+[1kHz seq=15740] state=SAFE_STOP_STO sto=1 drv=9838615 ang=-0.305 ref=-0.305 tau=-0.02Nm ai=0.00 jit=15.4us(max 1008.0) exec=45.4us(max 536.4) miss=1 to=0
+[1kHz seq=16790] state=SAFE_STOP_STO sto=1 drv=9838615 ang=-0.208 ref=-0.208 tau=-0.11Nm ai=0.00 jit=16.5us(max 1008.0) exec=14.8us(max 536.4) miss=1 to=0
+[1kHz seq=17840] state=SAFE_STOP_STO sto=1 drv=9838615 ang=-0.208 ref=-0.208 tau=-0.04Nm ai=0.00 jit=21.7us(max 1008.0) exec=30.3us(max 536.4) miss=1 to=0
+[safety_ctrl] seq=18009 RECOVERED with driver PID 9838615 in 3093.03 ms (bumpless)
+[1kHz seq=18889] state=NORMAL        sto=0 drv=9838615 ang=-0.539 ref=-0.640 tau=-1.21Nm ai=0.00 jit=3.5us(max 1008.0) exec=57.4us(max 536.4) miss=1 to=0
+[1kHz seq=19939] state=NORMAL        sto=0 drv=9838615 ang=-0.293 ref=-0.062 tau=-0.10Nm ai=0.00 jit=4.6us(max 1008.0) exec=15.7us(max 536.4) miss=1 to=0

@@ -1,299 +1,306 @@
 {
   "kev": "pulseguard_faults.kev",
   "cycles_per_sec": 2194897990,
-  "decoded_lines": 1479164,
-  "pulseguard_events": 17981,
+  "decoded_lines": 1500941,
+  "pulseguard_events": 17982,
   "loop_from_kernel_timestamps": {
-    "cycles": 17925,
+    "cycles": 17924,
     "period_jitter_us": {
-      "p50": 7.0,
+      "p50": 9.5,
       "p99": 68.7,
-      "p999": 119.4,
-      "max": 1001.7
+      "p999": 115.1,
+      "max": 1007.4
     },
     "over_1000us": 1
   },
   "chains": [
     {
       "scenario": "driver_sigkill",
-      "target_pid": 6639639,
-      "t_abs_ms": 1002.232,
+      "target_pid": 9666583,
+      "t_abs_ms": 999.172,
       "steps": [
         {
-          "t_ms": 0.75,
+          "t_ms": 0.88,
           "event": "STO_ENGAGED",
-          "cpu": 1,
-          "d0": 4035,
+          "cpu": 0,
+          "d0": 4038,
           "d1": 2,
           "reason": "DRIVER_CRASH"
         },
         {
-          "t_ms": 0.853,
+          "t_ms": 0.919,
           "event": "DRIVER_RESPAWN",
           "cpu": 0,
-          "d0": 6729751,
-          "d1": 6639639
+          "d0": 9756695,
+          "d1": 9666583
         },
         {
-          "t_ms": 1.739,
+          "t_ms": 1.767,
           "event": "DRIVE_STO_ON",
-          "cpu": 0,
-          "d0": 4051,
+          "cpu": 1,
+          "d0": 4057,
           "d1": 1
         },
         {
-          "t_ms": 5.799,
+          "t_ms": 5.905,
           "event": "CTRL_RECOVERED",
-          "cpu": 1,
-          "d0": 6729751,
-          "d1": 5045
+          "cpu": 0,
+          "d0": 9756695,
+          "d1": 5082
         }
       ],
-      "inject_to_sto_decision_ms": 0.75,
-      "inject_to_torque_off_ms": 1.739,
-      "inject_to_recovered_ms": 5.799,
-      "inject_to_respawn_ms": 0.853,
+      "inject_to_sto_decision_ms": 0.88,
+      "inject_to_torque_off_ms": 1.767,
+      "inject_to_recovered_ms": 5.905,
+      "inject_to_respawn_ms": 0.919,
       "deadline_misses": 0
     },
     {
       "scenario": "driver_deadlock",
-      "target_pid": 6729751,
-      "t_abs_ms": 3021.765,
+      "target_pid": 9756695,
+      "t_abs_ms": 3022.046,
       "steps": [
         {
-          "t_ms": 0.223,
+          "t_ms": 0.918,
           "event": "DRIVER_STUCK",
-          "cpu": 0,
+          "cpu": 1,
           "d0": 1,
-          "d1": 6729751
+          "d1": 9756695
         },
         {
-          "t_ms": 1.716,
+          "t_ms": 2.405,
           "event": "IPC_TIMEOUT",
           "cpu": 1,
-          "d0": 6055,
-          "d1": 6729751
+          "d0": 6062,
+          "d1": 9756695
         },
         {
-          "t_ms": 1.716,
+          "t_ms": 2.406,
           "event": "STO_ENGAGED",
           "cpu": 1,
-          "d0": 6055,
+          "d0": 6062,
           "d1": 3,
           "reason": "DRIVER_HANG"
         },
         {
-          "t_ms": 2.218,
+          "t_ms": 2.896,
           "event": "DRIVE_STO_ON",
-          "cpu": 1,
-          "d0": 6071,
+          "cpu": 0,
+          "d0": 6081,
           "d1": 1
         },
         {
-          "t_ms": 4.44,
+          "t_ms": 5.138,
           "event": "HANG_KILL",
-          "cpu": 0,
-          "d0": 6729751,
+          "cpu": 1,
+          "d0": 9756695,
           "d1": 0
         },
         {
-          "t_ms": 5.581,
+          "t_ms": 6.338,
           "event": "DRIVER_RESPAWN",
-          "cpu": 0,
-          "d0": 6774807,
-          "d1": 6729751
+          "cpu": 1,
+          "d0": 9801751,
+          "d1": 9756695
         },
         {
-          "t_ms": 8.346,
+          "t_ms": 9.041,
           "event": "CTRL_RECOVERED",
-          "cpu": 1,
-          "d0": 6774807,
-          "d1": 6998
+          "cpu": 0,
+          "d0": 9801751,
+          "d1": 6986
         }
       ],
-      "inject_to_sto_decision_ms": 1.716,
-      "inject_to_torque_off_ms": 2.218,
-      "inject_to_recovered_ms": 8.346,
-      "stuck_to_sto_decision_ms": 1.493,
-      "stuck_to_torque_off_ms": 1.995,
-      "inject_to_respawn_ms": 5.581,
+      "inject_to_sto_decision_ms": 2.406,
+      "inject_to_torque_off_ms": 2.896,
+      "inject_to_recovered_ms": 9.041,
+      "stuck_to_sto_decision_ms": 1.488,
+      "stuck_to_torque_off_ms": 1.978,
+      "inject_to_respawn_ms": 6.338,
       "deadline_misses": 0
     },
     {
       "scenario": "driver_runaway",
-      "target_pid": 6774807,
-      "t_abs_ms": 5040.185,
+      "target_pid": 9801751,
+      "t_abs_ms": 5043.159,
       "steps": [
         {
-          "t_ms": 0.795,
+          "t_ms": 0.982,
           "event": "DRIVER_STUCK",
-          "cpu": 0,
+          "cpu": 1,
           "d0": 4,
-          "d1": 6774807
+          "d1": 9801751
         },
         {
-          "t_ms": 2.29,
+          "t_ms": 2.27,
           "event": "IPC_TIMEOUT",
-          "cpu": 1,
-          "d0": 8074,
-          "d1": 6774807
+          "cpu": 0,
+          "d0": 8083,
+          "d1": 9801751
         },
         {
-          "t_ms": 2.291,
+          "t_ms": 2.271,
           "event": "STO_ENGAGED",
-          "cpu": 1,
-          "d0": 8074,
+          "cpu": 0,
+          "d0": 8083,
           "d1": 3,
           "reason": "DRIVER_HANG"
         },
         {
-          "t_ms": 2.762,
+          "t_ms": 2.765,
           "event": "DRIVE_STO_ON",
-          "cpu": 0,
-          "d0": 8090,
+          "cpu": 1,
+          "d0": 8102,
           "d1": 1
         },
         {
-          "t_ms": 4.811,
+          "t_ms": 4.796,
           "event": "HANG_KILL",
           "cpu": 0,
-          "d0": 6774807,
+          "d0": 9801751,
           "d1": 0
         },
         {
-          "t_ms": 6.076,
+          "t_ms": 6.143,
           "event": "DRIVER_RESPAWN",
           "cpu": 1,
-          "d0": 6811671,
-          "d1": 6774807
+          "d0": 9838615,
+          "d1": 9801751
         },
         {
-          "t_ms": 8.918,
+          "t_ms": 8.981,
           "event": "CTRL_RECOVERED",
           "cpu": 1,
-          "d0": 6811671,
-          "d1": 6990
+          "d0": 9838615,
+          "d1": 7021
         }
       ],
-      "inject_to_sto_decision_ms": 2.291,
-      "inject_to_torque_off_ms": 2.762,
-      "inject_to_recovered_ms": 8.918,
-      "stuck_to_sto_decision_ms": 1.496,
-      "stuck_to_torque_off_ms": 1.967,
-      "inject_to_respawn_ms": 6.076,
+      "inject_to_sto_decision_ms": 2.271,
+      "inject_to_torque_off_ms": 2.765,
+      "inject_to_recovered_ms": 8.981,
+      "stuck_to_sto_decision_ms": 1.289,
+      "stuck_to_torque_off_ms": 1.783,
+      "inject_to_respawn_ms": 6.143,
       "deadline_misses": 0
     },
     {
       "scenario": "controller_sigkill",
-      "target_pid": 6639640,
-      "t_abs_ms": 7060.834,
+      "target_pid": 9666584,
+      "t_abs_ms": 7063.229,
       "steps": [
         {
-          "t_ms": 1.151,
+          "t_ms": 1.187,
           "event": "CTRL_RESPAWN",
           "cpu": 0,
-          "d0": 6840344,
-          "d1": 6639640
+          "d0": 9863195,
+          "d1": 9666584
         },
         {
-          "t_ms": 3.125,
+          "t_ms": 3.718,
           "event": "DRIVE_STO_ON",
           "cpu": 1,
-          "d0": 10111,
+          "d0": 10123,
           "d1": 1
         },
         {
-          "t_ms": 5.191,
+          "t_ms": 6.718,
           "event": "DRIVE_WDT_STO",
           "cpu": 1,
           "d0": 6000,
           "d1": 1
         },
         {
-          "t_ms": 10.207,
+          "t_ms": 9.797,
           "event": "DRIVE_REARMED",
-          "cpu": 0,
-          "d0": 5000,
+          "cpu": 1,
+          "d0": 3000,
           "d1": 2
         },
         {
-          "t_ms": 10.225,
+          "t_ms": 9.822,
           "event": "CTRL_RECOVERED",
-          "cpu": 1,
-          "d0": 6811671,
-          "d1": 7066
+          "cpu": 0,
+          "d0": 9838615,
+          "d1": 4847
         }
       ],
       "inject_to_sto_decision_ms": null,
-      "inject_to_torque_off_ms": 3.125,
-      "inject_to_recovered_ms": 10.225,
-      "inject_to_respawn_ms": 1.151,
+      "inject_to_torque_off_ms": 3.718,
+      "inject_to_recovered_ms": 9.822,
+      "inject_to_respawn_ms": 1.187,
       "deadline_misses": 0
     },
     {
       "scenario": "controller_freeze",
-      "target_pid": 6840344,
-      "t_abs_ms": 9080.483,
+      "target_pid": 9863195,
+      "t_abs_ms": 9087.434,
       "steps": [
         {
-          "t_ms": 5.55,
+          "t_ms": 6.565,
           "event": "DRIVE_WDT_STO",
-          "cpu": 0,
+          "cpu": 1,
           "d0": 6000,
           "d1": 2
         },
         {
-          "t_ms": 5.555,
+          "t_ms": 6.57,
           "event": "DRIVE_STO_ON",
-          "cpu": 0,
-          "d0": 12133,
+          "cpu": 1,
+          "d0": 12150,
           "d1": 2
         },
         {
-          "t_ms": 54.557,
+          "t_ms": 56.625,
           "event": "CTRL_STALL_KILL",
           "cpu": 0,
-          "d0": 6840344,
+          "d0": 9863195,
           "d1": 54
         },
         {
-          "t_ms": 55.83,
+          "t_ms": 58.026,
           "event": "CTRL_RESPAWN",
-          "cpu": 0,
-          "d0": 6885400,
-          "d1": 6840344
+          "cpu": 1,
+          "d0": 9912346,
+          "d1": 9863195
         },
         {
-          "t_ms": 61.552,
+          "t_ms": 64.566,
           "event": "DRIVE_REARMED",
-          "cpu": 0,
-          "d0": 56000,
+          "cpu": 1,
+          "d0": 58000,
           "d1": 3
         },
         {
-          "t_ms": 61.599,
+          "t_ms": 64.608,
           "event": "CTRL_RECOVERED",
-          "cpu": 1,
-          "d0": 6811671,
-          "d1": 2267
+          "cpu": 0,
+          "d0": 9838615,
+          "d1": 3012
+        },
+        {
+          "t_ms": 230.628,
+          "event": "DEADLINE_MISS",
+          "cpu": 0,
+          "d0": 164,
+          "d1": 1008
         }
       ],
       "inject_to_sto_decision_ms": null,
-      "inject_to_torque_off_ms": 5.55,
-      "inject_to_recovered_ms": 61.599,
-      "inject_to_respawn_ms": 55.83,
-      "deadline_misses": 0
+      "inject_to_torque_off_ms": 6.565,
+      "inject_to_recovered_ms": 64.608,
+      "inject_to_respawn_ms": 58.026,
+      "deadline_misses": 1
     },
     {
       "scenario": "containment",
-      "target_pid": 6639641,
-      "t_abs_ms": 11099.057,
+      "target_pid": 9666585,
+      "t_abs_ms": 11109.049,
       "steps": [
         {
-          "t_ms": 10.959,
+          "t_ms": 10.277,
           "event": "FORGED_REJECTED",
           "cpu": 0,
-          "d0": 6811671,
+          "d0": 9838615,
           "d1": 613
         }
       ],
@@ -361,6 +368,10 @@
         {
           "probe": 15,
           "errno": 1
+        },
+        {
+          "probe": 16,
+          "errno": 0
         }
       ],
       "probes_blocked": 16,
@@ -372,21 +383,21 @@
     },
     {
       "scenario": "cpu_storm",
-      "target_pid": 6639641,
-      "t_abs_ms": 12128.965,
+      "target_pid": 9666585,
+      "t_abs_ms": 12142.165,
       "steps": [
         {
-          "t_ms": 10.121,
+          "t_ms": 5.852,
           "event": "CPU_STORM",
           "cpu": 1,
-          "d0": 6639641,
+          "d0": 9666585,
           "d1": 3
         },
         {
-          "t_ms": 3010.212,
+          "t_ms": 3006.044,
           "event": "CPU_STORM",
           "cpu": 1,
-          "d0": 6639641,
+          "d0": 9666585,
           "d1": 0
         }
       ],
@@ -396,13 +407,13 @@
       "inject_to_respawn_ms": null,
       "deadline_misses": 0,
       "storm_window_ms": [
-        10.121,
-        3010.212
+        5.852,
+        3006.044
       ],
       "loop_during_storm": {
         "cycles": 3000,
-        "max_jitter_us": 50.6,
-        "p99_jitter_us": 30.5,
+        "max_jitter_us": 133.9,
+        "p99_jitter_us": 53.4,
         "over_1000us": 0
       }
     }

@@ -1,7 +1,7 @@
 # Codelab: A 1 kHz safety loop that survives its own drivers and an untrusted AI, on QNX 8.0
 
 **Target:** QNX Neutrino 8.0, x86_64 under QEMU/KVM (no hardware needed)
-**Time:** about 75 minutes
+**Time:** about 90 minutes
 **You need:** QNX SDP 8.0 (free licence), a Linux host with KVM, Python 3 with numpy, gcc
 **Repository:** `https://github.com/alexowoade/pulseguard-rt`
 
@@ -12,7 +12,7 @@ You will run five QNX processes that control a simulated robot joint, then break
 1. Kill, deadlock and spin the joint driver. Torque goes off within 2.5 ms of the driver going silent, and the driver is replaced without a reboot.
 2. Kill and freeze the safety controller. The simulated drive's own watchdog cuts torque, and the supervisor replaces the controller.
 3. Let an "AI" process burn 100% CPU. The 1 kHz loop misses nothing.
-4. Treat the AI process as compromised. It tries 16 attacks, and all 16 are refused, first by uids and `procmgr_ability()`, then by a security policy enforced in the kernel.
+4. Treat the AI process as compromised. It tries 17 attacks. On a default image 16 are refused by uids and `procmgr_ability()`, and one gets through. On a fully secure image with a priority ceiling, all 17 are refused, and the kernel refuses some of them before any server code runs.
 5. Train the AI on data from the same C model that runs on the target, and compare it honestly with two plain detectors.
 
 Each module ends with a checkpoint command and the output to expect. The numbers you see will differ slightly from these; the shapes should not.
@@ -138,7 +138,7 @@ Now run the attacks:
 ssh -p 2222 root@127.0.0.1 'F=/data/pulseguard/bin/fault_inject; $F exploit; sleep 1; $F probes'
 ```
 
-**Checkpoint 6:** `16/16 blocked`. Note which mechanism stopped each attack:
+**Checkpoint 6:** `16/17 blocked`. Probe 16 succeeds on purpose. Without `procnto -P`, any unprivileged thread may run at up to 63, which is enough to escape `SCHED_SPORADIC`. It is still below every safety thread, which is why those threads sit at 64 and above. Module 7 closes it. Note which mechanism stopped each of the other attacks:
 
 | Probe | Stopped by |
 | :--- | :--- |
@@ -152,20 +152,26 @@ ssh -p 2222 root@127.0.0.1 'F=/data/pulseguard/bin/fault_inject; $F exploit; sle
 
 > **Gotcha: a shared-memory reader can be crashed by its writer.** A process that can write a shared object can shrink it, and every process mapping the object then takes `SIGBUS` on its next read. That is why the AI talks to the controller with messages, not through a shared object the AI owns.
 
-## Module 7: The same rules, enforced by the kernel (`security/`)
+## Module 7: The same rules, enforced by the kernel (`security/`, `image/`)
 
-So far a bug in a server's own checks would open a hole. A security policy moves the channel rules into the kernel.
+So far a bug in a server's own checks would open a hole. A security policy moves the channel rules into the kernel. You will end with an image built with `--secpol=secure`, where every process runs under the policy.
 
-1. **Learn.** Build a second image with `--secpol=develop` and no policy. Run the system once with `on -T pg_supervisor_t`; the supervisor spawns each child with `secpol_posix_spawnattr_settypeid()`. Then save `/dev/secpolgenerate/policy`. Ours is in `security/learned/learned-develop.secpol`.
+1. **Learn.** Build a second image with `--secpol=develop` and no policy. Run the whole system once with `on -T pg_supervisor_t`; the supervisor spawns each child with `secpol_posix_spawnattr_settypeid()`. Also log in over ssh and copy a file with scp, so sshd's needs get recorded. Save `/dev/secpolgenerate/policy`. Ours is `security/learned/learned-develop.secpol`.
 2. **Review.** `security/pulseguard.secpol` holds the PulseGuard rules, written against the intended channel graph. It contains no rule that lets `pg_sidecar_t` connect to `pg_sensor_rm_t` or `pg_supervisor_t`.
-3. **Merge and compile.** `make secpol` replaces every learned `pg_*` block with the reviewed rules and compiles the whole policy.
-4. **Enforce.** Rebuild with `--policy=security/pulseguard-image.secpol`, append `type pg_<name>_t restricted` for the five types to `/data/var/secpol/config`, and reboot.
+3. **Add what learning cannot see.** `security/hand-rules.secpol` holds two rules, each with its reason: `trace` for the root shell, because `secpolgenerate` owns the trace facility while learning, and `setuid:0 setgid:0` for sshd on x86_64.
+4. **Merge and compile.** `make secpol` replaces every learned `pg_*` block with the reviewed rules, appends the hand rules, and compiles the result.
+5. **Close the priority gap.** Copy `image/opt_pg_prio_ceiling` to `local/opt_scripts/`. This adds a `--pg-prio-ceiling` option to mkqnximage that passes `-P 16` to `procnto`, so unprivileged threads get priorities 1-15 only.
+6. **Build secure.** `mkqnximage --secpol=secure --policy=security/pulseguard-image.secpol --pg-prio-ceiling=16 --build`.
 
 > **Gotcha: a supplied policy must declare every type the image uses.** If you pass only your own types, boot fails with `on: Security type invalid (devb-eide)`. Start from a learned policy of the base system.
 
 > **Gotcha: a spawned child inherits its parent's priority.** Under the policy, `pg_sidecar_t` may not use priorities above 15, and the sidecar failed to start with EPERM because it inherited the supervisor's 64. The supervisor now sets each child's start priority with `posix_spawnattr_setschedparam()`.
 
-**Checkpoint 7:** on the policy image, `fault_inject probes` shows probes 4 and 14 failing with `Operation not permitted` (EPERM from `ConnectAttach`) instead of the servers' EACCES. The kernel refused them before the driver or supervisor ran any code.
+> **Gotcha: a new mkqnximage option needs a default.** If the image directory has a `local/options` file, mkqnximage loads it instead of computing defaults, and your new option is reported as unknown. Append `OPT_PG_PRIO_CEILING='no'` to `local/options` once.
+
+> **Gotcha: in develop mode there is no kernel trace for you.** `secpolgenerate` owns the trace facility, so `tracelogger` records an empty file. In secure mode `secpolgenerate` is not running, and the trace works again, given the `trace` ability.
+
+**Checkpoint 7:** on the secure image, `pidin -p 1 arg` shows `procnto-smp-instr ... -P 16`, and `fault_inject probes` shows 17/17 blocked. Probes 4 and 14 now fail with `Operation not permitted`, EPERM from `ConnectAttach`, instead of the servers' EACCES: the kernel refused them before the driver or supervisor ran any code. Probe 16 fails too.
 
 ## Module 8: Verify, trace, benchmark, train
 

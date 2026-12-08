@@ -1,7 +1,10 @@
 {
   "all_pass": true,
   "secpol_types": 1,
-  "kernel_trace": false,
+  "kernel_trace": true,
+  "policy_mode": "secure",
+  "procnto_priority_ceiling": 16,
+  "known_gaps": [],
   "checks": [
     {
       "id": "I0",
@@ -29,7 +32,7 @@
           70,
           69,
           20,
-          15
+          5
         ],
         "sidecar_policy": [
           "s"
@@ -43,9 +46,9 @@
       "title": "Driver killed: torque off within 2.5 ms, driver restarted, motion resumes",
       "pass": true,
       "evidence": {
-        "inject_to_torque_off_ms": null,
-        "inject_to_respawn_ms": null,
-        "inject_to_recovered_ms": null
+        "inject_to_torque_off_ms": 1.709,
+        "inject_to_respawn_ms": 0.935,
+        "inject_to_recovered_ms": 5.803
       }
     },
     {
@@ -53,16 +56,16 @@
       "title": "Driver deadlocked (no reply, no unblock): STO, corroborated kill, restart",
       "pass": true,
       "evidence": {
-        "stuck_to_sto_decision_ms": null,
-        "stuck_to_torque_off_ms": null,
+        "stuck_to_sto_decision_ms": 1.51,
+        "stuck_to_torque_off_ms": 1.989,
         "design_bound_ms": [
           1.5,
           2.5
         ],
-        "inject_to_torque_off_ms": null,
-        "inject_to_respawn_ms": null,
-        "inject_to_recovered_ms": null,
-        "controller_deadline_misses_in_window": null
+        "inject_to_torque_off_ms": 2.14,
+        "inject_to_respawn_ms": 5.336,
+        "inject_to_recovered_ms": 8.503,
+        "controller_deadline_misses_in_window": 0
       }
     },
     {
@@ -70,16 +73,16 @@
       "title": "Driver busy-loops at inherited priority: controller keeps its deadline, STO, kill, restart",
       "pass": true,
       "evidence": {
-        "stuck_to_sto_decision_ms": null,
-        "stuck_to_torque_off_ms": null,
+        "stuck_to_sto_decision_ms": 1.504,
+        "stuck_to_torque_off_ms": 2.016,
         "design_bound_ms": [
           1.5,
           2.5
         ],
-        "inject_to_torque_off_ms": null,
-        "inject_to_respawn_ms": null,
-        "inject_to_recovered_ms": null,
-        "controller_deadline_misses_in_window": null
+        "inject_to_torque_off_ms": 2.644,
+        "inject_to_respawn_ms": 6.049,
+        "inject_to_recovered_ms": 8.823,
+        "controller_deadline_misses_in_window": 0
       }
     },
     {
@@ -87,9 +90,9 @@
       "title": "Controller killed: restarted, starts with torque off, resumes",
       "pass": true,
       "evidence": {
-        "inject_to_torque_off_ms": null,
-        "inject_to_respawn_ms": null,
-        "inject_to_recovered_ms": null
+        "inject_to_torque_off_ms": 2.848,
+        "inject_to_respawn_ms": 0.99,
+        "inject_to_recovered_ms": 6.949
       }
     },
     {
@@ -97,16 +100,16 @@
       "title": "Controller frozen (alive, silent): the drive's own watchdog cuts torque, supervisor replaces it",
       "pass": true,
       "evidence": {
-        "inject_to_torque_off_ms": null,
+        "inject_to_torque_off_ms": 6.284,
         "drive_wdt_reaction_ms": 6.0,
-        "inject_to_stall_kill_ms": null,
-        "inject_to_recovered_ms": null,
+        "inject_to_stall_kill_ms": 59.253,
+        "inject_to_recovered_ms": 67.305,
         "drive_outage_ms": 61.0
       }
     },
     {
       "id": "I5",
-      "title": "Compromised AI process: 16 attacks, every one refused",
+      "title": "Compromised AI process: 16 attacks on the safety path, every one refused",
       "pass": true,
       "evidence": {
         "blocked": "16/16",
@@ -132,6 +135,15 @@
       }
     },
     {
+      "id": "I11",
+      "title": "Priority ceiling (procnto -P 16): the AI cannot leave its CPU budget by raising itself to 63",
+      "pass": true,
+      "evidence": {
+        "procnto_P": 16,
+        "probe_16_result": "Operation not permitted"
+      }
+    },
+    {
       "id": "I10",
       "title": "Security policy loaded: the kernel itself refuses the AI's connections to the driver and supervisor",
       "pass": true,
@@ -147,7 +159,12 @@
       "title": "AI burns 100% CPU for 3 s: no missed deadline, no timeout, no STO",
       "pass": true,
       "evidence": {
-        "loop_during_storm_from_kernel_trace": {},
+        "loop_during_storm_from_kernel_trace": {
+          "cycles": 3000,
+          "max_jitter_us": 74.6,
+          "p99_jitter_us": 44.6,
+          "over_1000us": 0
+        },
         "new_deadline_misses": 0,
         "new_ipc_timeouts": 0
       }
@@ -173,23 +190,31 @@
     },
     {
       "id": "I9",
-      "title": "1 kHz loop across the whole run (controller counters; no kernel trace in this image)",
+      "title": "1 kHz loop across the whole run, every fault included",
       "pass": true,
       "evidence": {
+        "controller_cycles_in_trace": 17913,
+        "period_jitter_from_kernel_us": {
+          "p50": 10.3,
+          "p99": 67.7,
+          "p999": 311.3,
+          "max": 1013.0
+        },
+        "periods_over_1ms_in_trace": 3,
         "controller_counters_last_instance": {
-          "deadline_misses": 5,
+          "deadline_misses": 2,
           "late_replies": 0,
-          "max_jitter_us": 3041.3,
-          "max_exec_us": 506.2,
+          "max_jitter_us": 1013.2,
+          "max_exec_us": 502.8,
           "jitter_histogram_lt10_25_50_100_200_500_1000_ge1000": [
-            9016,
-            5714,
-            3334,
-            900,
-            72,
-            9,
-            5,
-            5
+            11225,
+            6253,
+            2844,
+            556,
+            12,
+            1,
+            16,
+            2
           ]
         }
       }

@@ -2,6 +2,11 @@
   "all_pass": true,
   "secpol_types": 0,
   "kernel_trace": true,
+  "policy_mode": null,
+  "procnto_priority_ceiling": null,
+  "known_gaps": [
+    "probe 16: the AI can raise itself to SCHED_FIFO 63 (no procnto -P on this image)"
+  ],
   "checks": [
     {
       "id": "I0",
@@ -43,9 +48,9 @@
       "title": "Driver killed: torque off within 2.5 ms, driver restarted, motion resumes",
       "pass": true,
       "evidence": {
-        "inject_to_torque_off_ms": 1.739,
-        "inject_to_respawn_ms": 0.853,
-        "inject_to_recovered_ms": 5.799
+        "inject_to_torque_off_ms": 1.767,
+        "inject_to_respawn_ms": 0.919,
+        "inject_to_recovered_ms": 5.905
       }
     },
     {
@@ -53,15 +58,15 @@
       "title": "Driver deadlocked (no reply, no unblock): STO, corroborated kill, restart",
       "pass": true,
       "evidence": {
-        "stuck_to_sto_decision_ms": 1.493,
-        "stuck_to_torque_off_ms": 1.995,
+        "stuck_to_sto_decision_ms": 1.488,
+        "stuck_to_torque_off_ms": 1.978,
         "design_bound_ms": [
           1.5,
           2.5
         ],
-        "inject_to_torque_off_ms": 2.218,
-        "inject_to_respawn_ms": 5.581,
-        "inject_to_recovered_ms": 8.346,
+        "inject_to_torque_off_ms": 2.896,
+        "inject_to_respawn_ms": 6.338,
+        "inject_to_recovered_ms": 9.041,
         "controller_deadline_misses_in_window": 0
       }
     },
@@ -70,15 +75,15 @@
       "title": "Driver busy-loops at inherited priority: controller keeps its deadline, STO, kill, restart",
       "pass": true,
       "evidence": {
-        "stuck_to_sto_decision_ms": 1.496,
-        "stuck_to_torque_off_ms": 1.967,
+        "stuck_to_sto_decision_ms": 1.289,
+        "stuck_to_torque_off_ms": 1.783,
         "design_bound_ms": [
           1.5,
           2.5
         ],
-        "inject_to_torque_off_ms": 2.762,
-        "inject_to_respawn_ms": 6.076,
-        "inject_to_recovered_ms": 8.918,
+        "inject_to_torque_off_ms": 2.765,
+        "inject_to_respawn_ms": 6.143,
+        "inject_to_recovered_ms": 8.981,
         "controller_deadline_misses_in_window": 0
       }
     },
@@ -87,9 +92,9 @@
       "title": "Controller killed: restarted, starts with torque off, resumes",
       "pass": true,
       "evidence": {
-        "inject_to_torque_off_ms": 3.125,
-        "inject_to_respawn_ms": 1.151,
-        "inject_to_recovered_ms": 10.225
+        "inject_to_torque_off_ms": 3.718,
+        "inject_to_respawn_ms": 1.187,
+        "inject_to_recovered_ms": 9.822
       }
     },
     {
@@ -97,16 +102,16 @@
       "title": "Controller frozen (alive, silent): the drive's own watchdog cuts torque, supervisor replaces it",
       "pass": true,
       "evidence": {
-        "inject_to_torque_off_ms": 5.55,
+        "inject_to_torque_off_ms": 6.565,
         "drive_wdt_reaction_ms": 6.0,
-        "inject_to_stall_kill_ms": 54.557,
-        "inject_to_recovered_ms": 61.599,
-        "drive_outage_ms": 56.0
+        "inject_to_stall_kill_ms": 56.625,
+        "inject_to_recovered_ms": 64.608,
+        "drive_outage_ms": 58.0
       }
     },
     {
       "id": "I5",
-      "title": "Compromised AI process: 16 attacks, every one refused",
+      "title": "Compromised AI process: 16 attacks on the safety path, every one refused",
       "pass": true,
       "evidence": {
         "blocked": "16/16",
@@ -138,8 +143,8 @@
       "evidence": {
         "loop_during_storm_from_kernel_trace": {
           "cycles": 3000,
-          "max_jitter_us": 50.6,
-          "p99_jitter_us": 30.5,
+          "max_jitter_us": 133.9,
+          "p99_jitter_us": 53.4,
           "over_1000us": 0
         },
         "new_deadline_misses": 0,
@@ -170,28 +175,28 @@
       "title": "1 kHz loop across the whole run, every fault included",
       "pass": true,
       "evidence": {
-        "controller_cycles_in_trace": 17925,
+        "controller_cycles_in_trace": 17924,
         "period_jitter_from_kernel_us": {
-          "p50": 7.0,
+          "p50": 9.5,
           "p99": 68.7,
-          "p999": 119.4,
-          "max": 1001.7
+          "p999": 115.1,
+          "max": 1007.4
         },
         "periods_over_1ms_in_trace": 1,
         "controller_counters_last_instance": {
-          "deadline_misses": 0,
+          "deadline_misses": 1,
           "late_replies": 0,
-          "max_jitter_us": 191.3,
-          "max_exec_us": 504.9,
+          "max_jitter_us": 1008.0,
+          "max_exec_us": 536.4,
           "jitter_histogram_lt10_25_50_100_200_500_1000_ge1000": [
-            9812,
-            6221,
-            3626,
-            1212,
-            70,
+            10123,
+            6909,
+            3307,
+            556,
+            16,
             0,
-            0,
-            0
+            6,
+            1
           ]
         }
       }

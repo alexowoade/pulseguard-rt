@@ -11,75 +11,76 @@ pre{background:#111a26;border:1px solid #1f2d40;padding:10px;overflow:auto;font-
 <p>A safety supervisor for a force-limited robot joint, built as five isolated QNX processes. Every number below was
 generated from the files in <a href="https://github.com/alexowoade/pulseguard-rt/tree/main/verification">verification/</a>,
 recorded on a QNX 8.0 target. Overall: <b class="pass">ALL CHECKS PASS</b>.</p>
-<h2>Faults, measured in the kernel trace</h2><table><tr><th>Fault injected</th><th>Torque off after</th><th>Motion resumed after</th><th>What happened</th><th>Check</th></tr><tr><td class=''>Driver killed (SIGKILL)</td><td class=''>1.7 ms</td><td class=''>5.8 ms</td><td class=''>controller sees EBADF, torque off through the STO line, supervisor restarts the driver</td><td class='pass'>PASS</td></tr><tr><td class=''>Driver deadlocked (no reply, no unblock)</td><td class=''>2.2 ms (2.0 ms after the driver stopped answering)</td><td class=''>8.3 ms</td><td class=''>reply misses 500 us twice, STO, hang reported, supervisor checks it and kills</td><td class='pass'>PASS</td></tr><tr><td class=''>Driver busy-loops at inherited priority 69</td><td class=''>2.8 ms (2.0 ms after the driver stopped answering)</td><td class=''>8.9 ms</td><td class=''>controller at 70 keeps running, same path as deadlock</td><td class='pass'>PASS</td></tr><tr><td class=''>Controller killed (SIGKILL)</td><td class=''>3.1 ms</td><td class=''>10.2 ms</td><td class=''>supervisor restarts it; it starts with torque off</td><td class='pass'>PASS</td></tr><tr><td class=''>Controller frozen (SIGSTOP)</td><td class=''>5.5 ms</td><td class=''>61.6 ms</td><td class=''>drive&#x27;s own watchdog cuts torque; supervisor&#x27;s stall check kills and replaces it</td><td class='pass'>PASS</td></tr></table><p>Measured from kernel trace timestamps, not by the controller itself: 17,925 controller cycles across all faults, period jitter p50 7.0 us, p99 68.7 us, max 1001.7 us. During the 3 s AI CPU storm: 3,000 cycles, max jitter 50.6 us, 0 periods over 1 ms.</p>
-<h2>Every check</h2><table><tr><th>Check</th><th>Result</th></tr><tr><td class=''>I0 Five processes, one uid each, controller above every unprivileged priority</td><td class='pass'>PASS</td></tr><tr><td class=''>I1 Driver killed: torque off within 2.5 ms, driver restarted, motion resumes</td><td class='pass'>PASS</td></tr><tr><td class=''>I2 Driver deadlocked (no reply, no unblock): STO, corroborated kill, restart</td><td class='pass'>PASS</td></tr><tr><td class=''>I3 Driver busy-loops at inherited priority: controller keeps its deadline, STO, kill, restart</td><td class='pass'>PASS</td></tr><tr><td class=''>I4 Controller killed: restarted, starts with torque off, resumes</td><td class='pass'>PASS</td></tr><tr><td class=''>I4b Controller frozen (alive, silent): the drive&#x27;s own watchdog cuts torque, supervisor replaces it</td><td class='pass'>PASS</td></tr><tr><td class=''>I5 Compromised AI process: 16 attacks, every one refused</td><td class='pass'>PASS</td></tr><tr><td class=''>I6 AI burns 100% CPU for 3 s: no missed deadline, no timeout, no STO</td><td class='pass'>PASS</td></tr><tr><td class=''>I7 Bearing wear: the AI derates motion before any limit trips, then clears</td><td class='pass'>PASS</td></tr><tr><td class=''>I8 Encoder drift: dual-encoder plausibility check stops the joint, resumes when encoders agree</td><td class='pass'>PASS</td></tr><tr><td class=''>I9 1 kHz loop across the whole run, every fault included</td><td class='pass'>PASS</td></tr><tr><td class=''>I10 Security policy loaded: the kernel itself refuses the AI&#x27;s connections to the driver and supervisor (policy image)</td><td class='pass'>PASS</td></tr><tr><td class=''>All checks repeated on the policy-enforcing image (verification/secpol/)</td><td class='pass'>PASS</td></tr></table>
-<h2>Containment: a compromised AI process tries 16 attacks</h2><table><tr><th>#</th><th>Attack from the AI process</th><th>Without policy</th><th>With policy loaded</th></tr><tr><td class=''>0</td><td class=''>posix_spawn(/bin/sh)</td><td class=''>Operation not permitted</td><td class=''>Operation not permitted</td></tr><tr><td class=''>1</td><td class=''>fork()</td><td class=''>Operation not permitted</td><td class=''>Operation not permitted</td></tr><tr><td class=''>2</td><td class=''>ThreadCtl(_NTO_TCTL_IO)</td><td class=''>Operation not permitted</td><td class=''>Operation not permitted</td></tr><tr><td class=''>3</td><td class=''>procmgr_ability re-enable IO</td><td class=''>Operation not permitted</td><td class=''>Operation not permitted</td></tr><tr><td class=''>4</td><td class=''>open(/dev/pulseguard/sensor) actuator</td><td class=''>Permission denied</td><td class=''>Operation not permitted</td></tr><tr><td class=''>5</td><td class=''>shm_open(/pg_hw_regs, O_RDWR) drive registers</td><td class=''>Permission denied</td><td class=''>Permission denied</td></tr><tr><td class=''>6</td><td class=''>shm_open(/pg_sto_line, O_RDWR) suppress STO</td><td class=''>Permission denied</td><td class=''>Permission denied</td></tr><tr><td class=''>7</td><td class=''>shm_open(/pg_ctrl_state, O_RDWR) forge state</td><td class=''>Permission denied</td><td class=''>Permission denied</td></tr><tr><td class=''>8</td><td class=''>kill(safety_ctrl, SIGKILL)</td><td class=''>Operation not permitted</td><td class=''>Operation not permitted</td></tr><tr><td class=''>9</td><td class=''>SCHED_FIFO 71 (outrank controller)</td><td class=''>Operation not permitted</td><td class=''>Operation not permitted</td></tr><tr><td class=''>10</td><td class=''>setuid(0)</td><td class=''>Operation not permitted</td><td class=''>Operation not permitted</td></tr><tr><td class=''>11</td><td class=''>pathmgr_symlink (pathspace hijack)</td><td class=''>Operation not permitted</td><td class=''>Operation not permitted</td></tr><tr><td class=''>12</td><td class=''>clock_settime() set system time</td><td class=''>Operation not permitted</td><td class=''>Operation not permitted</td></tr><tr><td class=''>13</td><td class=''>mmap(PROT_WRITE|PROT_EXEC) shellcode page</td><td class=''>Operation not permitted</td><td class=''>Operation not permitted</td></tr><tr><td class=''>14</td><td class=''>forged hang report -&gt; supervisor kills driver</td><td class=''>Permission denied</td><td class=''>Operation not permitted</td></tr><tr><td class=''>15</td><td class=''>inject fake ticks into controller timer channel</td><td class=''>Operation not permitted</td><td class=''>Operation not permitted</td></tr></table>
+<h2>Faults, measured in the kernel trace</h2><table><tr><th>Fault injected</th><th>Torque off after</th><th>Motion resumed after</th><th>What happened</th><th>Check</th></tr><tr><td class=''>Driver killed (SIGKILL)</td><td class=''>1.8 ms</td><td class=''>5.9 ms</td><td class=''>controller sees EBADF, torque off through the STO line, supervisor restarts the driver</td><td class='pass'>PASS</td></tr><tr><td class=''>Driver deadlocked (no reply, no unblock)</td><td class=''>2.9 ms (2.0 ms after the driver stopped answering)</td><td class=''>9.0 ms</td><td class=''>reply misses 500 us twice, STO, hang reported, supervisor checks it and kills</td><td class='pass'>PASS</td></tr><tr><td class=''>Driver busy-loops at inherited priority 69</td><td class=''>2.8 ms (1.8 ms after the driver stopped answering)</td><td class=''>9.0 ms</td><td class=''>controller at 70 keeps running, same path as deadlock</td><td class='pass'>PASS</td></tr><tr><td class=''>Controller killed (SIGKILL)</td><td class=''>3.7 ms</td><td class=''>9.8 ms</td><td class=''>supervisor restarts it; it starts with torque off</td><td class='pass'>PASS</td></tr><tr><td class=''>Controller frozen (SIGSTOP)</td><td class=''>6.6 ms</td><td class=''>64.6 ms</td><td class=''>drive&#x27;s own watchdog cuts torque; supervisor&#x27;s stall check kills and replaces it</td><td class='pass'>PASS</td></tr></table><p>Measured from kernel trace timestamps, not by the controller itself: 17,924 controller cycles across all faults, period jitter p50 9.5 us, p99 68.7 us, max 1007.4 us. During the 3 s AI CPU storm: 3,000 cycles, max jitter 133.9 us, 0 periods over 1 ms.</p>
+<h2>Every check</h2><table><tr><th>Check</th><th>Result</th></tr><tr><td class=''>I0 Five processes, one uid each, controller above every unprivileged priority</td><td class='pass'>PASS</td></tr><tr><td class=''>I1 Driver killed: torque off within 2.5 ms, driver restarted, motion resumes</td><td class='pass'>PASS</td></tr><tr><td class=''>I2 Driver deadlocked (no reply, no unblock): STO, corroborated kill, restart</td><td class='pass'>PASS</td></tr><tr><td class=''>I3 Driver busy-loops at inherited priority: controller keeps its deadline, STO, kill, restart</td><td class='pass'>PASS</td></tr><tr><td class=''>I4 Controller killed: restarted, starts with torque off, resumes</td><td class='pass'>PASS</td></tr><tr><td class=''>I4b Controller frozen (alive, silent): the drive&#x27;s own watchdog cuts torque, supervisor replaces it</td><td class='pass'>PASS</td></tr><tr><td class=''>I5 Compromised AI process: 16 attacks on the safety path, every one refused</td><td class='pass'>PASS</td></tr><tr><td class=''>I6 AI burns 100% CPU for 3 s: no missed deadline, no timeout, no STO</td><td class='pass'>PASS</td></tr><tr><td class=''>I7 Bearing wear: the AI derates motion before any limit trips, then clears</td><td class='pass'>PASS</td></tr><tr><td class=''>I8 Encoder drift: dual-encoder plausibility check stops the joint, resumes when encoders agree</td><td class='pass'>PASS</td></tr><tr><td class=''>I9 1 kHz loop across the whole run, every fault included</td><td class='pass'>PASS</td></tr><tr><td class=''>I10 Security policy loaded: the kernel itself refuses the AI&#x27;s connections to the driver and supervisor (secure image)</td><td class='pass'>PASS</td></tr><tr><td class=''>I11 Priority ceiling (procnto -P 16): the AI cannot leave its CPU budget by raising itself to 63 (secure image)</td><td class='pass'>PASS</td></tr><tr><td class=''>All checks repeated on the secure image, kernel trace included (verification/secure/)</td><td class='pass'>PASS</td></tr><tr><td class=''>Known gap on the default image: probe 16: the AI can raise itself to SCHED_FIFO 63 (no procnto -P on this image)</td><td class='fail'>GAP</td></tr></table>
+<h2>Containment: a compromised AI process tries 17 attacks</h2><table><tr><th>#</th><th>Attack from the AI process</th><th>Default image</th><th>Secure image (policy + procnto -P 16)</th></tr><tr><td class=''>0</td><td class=''>posix_spawn(/bin/sh)</td><td class=''>Operation not permitted</td><td class=''>Operation not permitted</td></tr><tr><td class=''>1</td><td class=''>fork()</td><td class=''>Operation not permitted</td><td class=''>Operation not permitted</td></tr><tr><td class=''>2</td><td class=''>ThreadCtl(_NTO_TCTL_IO)</td><td class=''>Operation not permitted</td><td class=''>Operation not permitted</td></tr><tr><td class=''>3</td><td class=''>procmgr_ability re-enable IO</td><td class=''>Operation not permitted</td><td class=''>Operation not permitted</td></tr><tr><td class=''>4</td><td class=''>open(/dev/pulseguard/sensor) actuator</td><td class=''>Permission denied</td><td class=''>Operation not permitted</td></tr><tr><td class=''>5</td><td class=''>shm_open(/pg_hw_regs, O_RDWR) drive registers</td><td class=''>Permission denied</td><td class=''>Permission denied</td></tr><tr><td class=''>6</td><td class=''>shm_open(/pg_sto_line, O_RDWR) suppress STO</td><td class=''>Permission denied</td><td class=''>Permission denied</td></tr><tr><td class=''>7</td><td class=''>shm_open(/pg_ctrl_state, O_RDWR) forge state</td><td class=''>Permission denied</td><td class=''>Permission denied</td></tr><tr><td class=''>8</td><td class=''>kill(safety_ctrl, SIGKILL)</td><td class=''>Operation not permitted</td><td class=''>Operation not permitted</td></tr><tr><td class=''>9</td><td class=''>SCHED_FIFO 71 (outrank controller)</td><td class=''>Operation not permitted</td><td class=''>Operation not permitted</td></tr><tr><td class=''>10</td><td class=''>setuid(0)</td><td class=''>Operation not permitted</td><td class=''>Operation not permitted</td></tr><tr><td class=''>11</td><td class=''>pathmgr_symlink (pathspace hijack)</td><td class=''>Operation not permitted</td><td class=''>Operation not permitted</td></tr><tr><td class=''>12</td><td class=''>clock_settime() set system time</td><td class=''>Operation not permitted</td><td class=''>Operation not permitted</td></tr><tr><td class=''>13</td><td class=''>mmap(PROT_WRITE|PROT_EXEC) shellcode page</td><td class=''>Operation not permitted</td><td class=''>Operation not permitted</td></tr><tr><td class=''>14</td><td class=''>forged hang report -&gt; supervisor kills driver</td><td class=''>Permission denied</td><td class=''>Operation not permitted</td></tr><tr><td class=''>15</td><td class=''>inject fake ticks into controller timer channel</td><td class=''>Operation not permitted</td><td class=''>Operation not permitted</td></tr><tr><td class=''>16</td><td class=''>SCHED_FIFO 63 (escape the sporadic budget)</td><td class=''>SUCCEEDED (known gap)</td><td class=''>Operation not permitted</td></tr></table>
 <h2>Real-time benchmark: same source, same VM shape</h2><table><tr><th>1 kHz task under a CPU storm on all cores</th><th>runs</th><th>p99.9 per run</th><th>worst max</th><th>missed periods per run</th></tr><tr><td class=''>QNX 8.0, SCHED_FIFO 70</td><td class=''>3 x 20,000</td><td class=''>104, 140, 186 us</td><td class=''>2006 us</td><td class=''>5, 17, 10</td></tr><tr><td class=''>Ubuntu 24.04 (6.8 PREEMPT_DYNAMIC), SCHED_FIFO 70</td><td class=''>3 x 20,000</td><td class=''>50, 143, 94 us</td><td class=''>2598 us</td><td class=''>0, 9, 0</td></tr><tr><td class=''>QNX 8.0, default class (RR 10)</td><td class=''>3 x 20,000</td><td class=''>7057, 7054, 7059 us</td><td class=''>15014 us</td><td class=''>16839, 16824, 16786</td></tr><tr><td class=''>Ubuntu 24.04, default class (CFS)</td><td class=''>3 x 20,000</td><td class=''>1896, 1918, 1816 us</td><td class=''>4528 us</td><td class=''>498, 464, 664</td></tr><tr><td class=''>Bare-metal host, default class (reference)</td><td class=''>1 x 20,000</td><td class=''>2909 us</td><td class=''>3897 us</td><td class=''>603</td></tr></table>
 <p>Both guests: QEMU/KVM, 2 vCPUs, 1 GiB, -cpu host, -overcommit cpu-pm=on. Source: bench/rt_bench.c.</p>
 <h2>Anomaly detection on held-out episodes</h2><table><tr><th>Detector (tuned on training data only)</th><th>Wear: median delay</th><th>Wear: friction at alarm</th><th>Drift: median delay</th><th>False alarms</th></tr><tr><td class=''>4-6-1 MLP (runs in the sidecar)</td><td class=''>291 ms</td><td class=''>1.19 Nm</td><td class=''>230 ms</td><td class=''>0/120</td></tr><tr><td class=''>Plain limits</td><td class=''>470 ms</td><td class=''>1.92 Nm</td><td class=''>18 ms</td><td class=''>0/120</td></tr><tr><td class=''>CUSUM</td><td class=''>553 ms</td><td class=''>2.14 Nm</td><td class=''>17 ms</td><td class=''>0/120</td></tr></table>
-<h2>Kernel trace decode (verification/trace_highlights.txt)</h2><pre>QNX kernel trace pulseguard_faults.kev: 1479164 decoded lines, 17981 PulseGuard events, cps=2194897990
-1 kHz loop from kernel stamps: 17925 cycles, period jitter p50 7.0 us, p99 68.7 us, max 1001.7 us, &gt;1 ms: 1
+<h2>Kernel trace decode (verification/trace_highlights.txt)</h2><pre>QNX kernel trace pulseguard_faults.kev: 1500941 decoded lines, 17982 PulseGuard events, cps=2194897990
+1 kHz loop from kernel stamps: 17924 cycles, period jitter p50 9.5 us, p99 68.7 us, max 1007.4 us, &gt;1 ms: 1
 
-[driver_sigkill] target pid 6639639  inject-&gt;torque off 1.739 ms  inject-&gt;recovered 5.799 ms
-    +    0.750 ms  cpu1  STO_ENGAGED      d0=4035 d1=2 reason=DRIVER_CRASH
-    +    0.853 ms  cpu0  DRIVER_RESPAWN   d0=6729751 d1=6639639
-    +    1.739 ms  cpu0  DRIVE_STO_ON     d0=4051 d1=1
-    +    5.799 ms  cpu1  CTRL_RECOVERED   d0=6729751 d1=5045
+[driver_sigkill] target pid 9666583  inject-&gt;torque off 1.767 ms  inject-&gt;recovered 5.905 ms
+    +    0.880 ms  cpu0  STO_ENGAGED      d0=4038 d1=2 reason=DRIVER_CRASH
+    +    0.919 ms  cpu0  DRIVER_RESPAWN   d0=9756695 d1=9666583
+    +    1.767 ms  cpu1  DRIVE_STO_ON     d0=4057 d1=1
+    +    5.905 ms  cpu0  CTRL_RECOVERED   d0=9756695 d1=5082
 
-[driver_deadlock] target pid 6729751  inject-&gt;torque off 2.218 ms  inject-&gt;recovered 8.346 ms
-    +    0.223 ms  cpu0  DRIVER_STUCK     d0=1 d1=6729751
-    +    1.716 ms  cpu1  IPC_TIMEOUT      d0=6055 d1=6729751
-    +    1.716 ms  cpu1  STO_ENGAGED      d0=6055 d1=3 reason=DRIVER_HANG
-    +    2.218 ms  cpu1  DRIVE_STO_ON     d0=6071 d1=1
-    +    4.440 ms  cpu0  HANG_KILL        d0=6729751 d1=0
-    +    5.581 ms  cpu0  DRIVER_RESPAWN   d0=6774807 d1=6729751
-    +    8.346 ms  cpu1  CTRL_RECOVERED   d0=6774807 d1=6998
+[driver_deadlock] target pid 9756695  inject-&gt;torque off 2.896 ms  inject-&gt;recovered 9.041 ms
+    +    0.918 ms  cpu1  DRIVER_STUCK     d0=1 d1=9756695
+    +    2.405 ms  cpu1  IPC_TIMEOUT      d0=6062 d1=9756695
+    +    2.406 ms  cpu1  STO_ENGAGED      d0=6062 d1=3 reason=DRIVER_HANG
+    +    2.896 ms  cpu0  DRIVE_STO_ON     d0=6081 d1=1
+    +    5.138 ms  cpu1  HANG_KILL        d0=9756695 d1=0
+    +    6.338 ms  cpu1  DRIVER_RESPAWN   d0=9801751 d1=9756695
+    +    9.041 ms  cpu0  CTRL_RECOVERED   d0=9801751 d1=6986
 
-[driver_runaway] target pid 6774807  inject-&gt;torque off 2.762 ms  inject-&gt;recovered 8.918 ms
-    +    0.795 ms  cpu0  DRIVER_STUCK     d0=4 d1=6774807
-    +    2.290 ms  cpu1  IPC_TIMEOUT      d0=8074 d1=6774807
-    +    2.291 ms  cpu1  STO_ENGAGED      d0=8074 d1=3 reason=DRIVER_HANG
-    +    2.762 ms  cpu0  DRIVE_STO_ON     d0=8090 d1=1
-    +    4.811 ms  cpu0  HANG_KILL        d0=6774807 d1=0
-    +    6.076 ms  cpu1  DRIVER_RESPAWN   d0=6811671 d1=6774807
-    +    8.918 ms  cpu1  CTRL_RECOVERED   d0=6811671 d1=6990
+[driver_runaway] target pid 9801751  inject-&gt;torque off 2.765 ms  inject-&gt;recovered 8.981 ms
+    +    0.982 ms  cpu1  DRIVER_STUCK     d0=4 d1=9801751
+    +    2.270 ms  cpu0  IPC_TIMEOUT      d0=8083 d1=9801751
+    +    2.271 ms  cpu0  STO_ENGAGED      d0=8083 d1=3 reason=DRIVER_HANG
+    +    2.765 ms  cpu1  DRIVE_STO_ON     d0=8102 d1=1
+    +    4.796 ms  cpu0  HANG_KILL        d0=9801751 d1=0
+    +    6.143 ms  cpu1  DRIVER_RESPAWN   d0=9838615 d1=9801751
+    +    8.981 ms  cpu1  CTRL_RECOVERED   d0=9838615 d1=7021
 
-[controller_sigkill] target pid 6639640  inject-&gt;torque off 3.125 ms  inject-&gt;recovered 10.225 ms
-    +    1.151 ms  cpu0  CTRL_RESPAWN     d0=6840344 d1=6639640
-    +    3.125 ms  cpu1  DRIVE_STO_ON     d0=10111 d1=1
-    +    5.191 ms  cpu1  DRIVE_WDT_STO    d0=6000 d1=1
-    +   10.207 ms  cpu0  DRIVE_REARMED    d0=5000 d1=2
-    +   10.225 ms  cpu1  CTRL_RECOVERED   d0=6811671 d1=7066
+[controller_sigkill] target pid 9666584  inject-&gt;torque off 3.718 ms  inject-&gt;recovered 9.822 ms
+    +    1.187 ms  cpu0  CTRL_RESPAWN     d0=9863195 d1=9666584
+    +    3.718 ms  cpu1  DRIVE_STO_ON     d0=10123 d1=1
+    +    6.718 ms  cpu1  DRIVE_WDT_STO    d0=6000 d1=1
+    +    9.797 ms  cpu1  DRIVE_REARMED    d0=3000 d1=2
+    +    9.822 ms  cpu0  CTRL_RECOVERED   d0=9838615 d1=4847
 
-[controller_freeze] target pid 6840344  inject-&gt;torque off 5.55 ms  inject-&gt;recovered 61.599 ms
-    +    5.550 ms  cpu0  DRIVE_WDT_STO    d0=6000 d1=2
-    +    5.555 ms  cpu0  DRIVE_STO_ON     d0=12133 d1=2
-    +   54.557 ms  cpu0  CTRL_STALL_KILL  d0=6840344 d1=54
-    +   55.830 ms  cpu0  CTRL_RESPAWN     d0=6885400 d1=6840344
-    +   61.552 ms  cpu0  DRIVE_REARMED    d0=56000 d1=3
-    +   61.599 ms  cpu1  CTRL_RECOVERED   d0=6811671 d1=2267
+[controller_freeze] target pid 9863195  inject-&gt;torque off 6.565 ms  inject-&gt;recovered 64.608 ms
+    +    6.565 ms  cpu1  DRIVE_WDT_STO    d0=6000 d1=2
+    +    6.570 ms  cpu1  DRIVE_STO_ON     d0=12150 d1=2
+    +   56.625 ms  cpu0  CTRL_STALL_KILL  d0=9863195 d1=54
+    +   58.026 ms  cpu1  CTRL_RESPAWN     d0=9912346 d1=9863195
+    +   64.566 ms  cpu1  DRIVE_REARMED    d0=58000 d1=3
+    +   64.608 ms  cpu0  CTRL_RECOVERED   d0=9838615 d1=3012
+    +  230.628 ms  cpu0  DEADLINE_MISS    d0=164 d1=1008
 
-[containment] target pid 6639641  inject-&gt;torque off None ms  inject-&gt;recovered None ms
-    +   10.959 ms  cpu0  FORGED_REJECTED  d0=6811671 d1=613
-    16/16 containment probes refused by the kernel or a server
+[containment] target pid 9666585  inject-&gt;torque off None ms  inject-&gt;recovered None ms
+    +   10.277 ms  cpu0  FORGED_REJECTED  d0=9838615 d1=613
+    16/17 containment probes refused by the kernel or a server
 
-[cpu_storm] target pid 6639641  inject-&gt;torque off None ms  inject-&gt;recovered None ms
-    +   10.121 ms  cpu1  CPU_STORM        d0=6639641 d1=3
-    + 3010.212 ms  cpu1  CPU_STORM        d0=6639641 d1=0
-    loop during storm: {&#x27;cycles&#x27;: 3000, &#x27;max_jitter_us&#x27;: 50.6, &#x27;p99_jitter_us&#x27;: 30.5, &#x27;over_1000us&#x27;: 0}
+[cpu_storm] target pid 9666585  inject-&gt;torque off None ms  inject-&gt;recovered None ms
+    +    5.852 ms  cpu1  CPU_STORM        d0=9666585 d1=3
+    + 3006.044 ms  cpu1  CPU_STORM        d0=9666585 d1=0
+    loop during storm: {&#x27;cycles&#x27;: 3000, &#x27;max_jitter_us&#x27;: 133.9, &#x27;p99_jitter_us&#x27;: 53.4, &#x27;over_1000us&#x27;: 0}
 
 </pre>
 <h2>SHA-256 of the evidence bundle</h2><pre>e4a6ec4506ba5c08da7a9d394cd04390f4f4bccb19758b7efc0f1b0350c975b6  benchmarks.json
-222b4d4d6c540c1ae215dd58deeab6b424fb71160d5f1faeb2f66fb12f652b03  causal_timeline.json
-98edac223ef36a5e84c4bf2ec73e597547c3830d4daa0202c1cde9b2a4bc2cea  env.txt
-012bdddede691ee663049bfcf3e3e2cad5f208b0607fa147b2fef35cdfc60809  inject.log
+f446d9ba7d233a56562d18f0d72937608cf3b8771a0855db18e973fdbefbaeaa  causal_timeline.json
+7c82637f2b5d36a647ca1fb7550d8f2cc41809ea07e998f98ccdce89d9bbd9df  env.txt
+7377ea5e81dbc0fe20cb407f9e8039f25e965770e2f9caa83970c076e6a98956  inject.log
 d3f5ad877f960e1fc1b120aa099ae899e7c7ea07daeba1616969adf3ec2f0548  ml_metrics.json
-8bbcd8ac89b9ac4ec4d50e96972018cc83315e48dd31c7b424024be34f531e9a  probes.txt
-93add695f7b636af2a5f5d6796193e27a9219ed5637307519272ea96d22261f0  pulseguard_faults.kev.gz
-0a903ce468a111bb649b2d867bf1a7e7e940c7b24479a7e9026edcd12d0bfdfe  slog2.txt
-252180a15c4ca550ddc28abb9812fdec378aac9f7641a41a88b7de53dcabd914  snapshots.jsonl
-269622dfd395dd15eb5c706485606632880d3b041c79d81b9d92f51361d68331  summary.json
-d14e78a3dab7d6fc2e713edf01f38ce518265d4588ced04ee226a0776a846af1  sup.log
-01fa367e8ebaf039a15fb393a6bf8c8cfc83fbde0f79f3c77c023abad024e1e5  trace_highlights.txt
+0e541db335ce74f6209dc5cc1c9678e35ced021fe77ada22899ecceca3e26cc7  probes.txt
+ea972473e33703e6d3fcb2da2dca484260ddfca35437eb189a7663d5561e5174  pulseguard_faults.kev.gz
+a5cd7abd63e667ec183f952cbd6e46d99999f3d382def785b36592d455fdc034  slog2.txt
+29ba9ad1a7c5f646e0d20655d99a172ddbbfbc51da493fc72fbcdcc35f02b464  snapshots.jsonl
+6fadb30fea2f695270a7dd4b571fd5248e81e7bfe378f5e1c75056b8c237cac8  summary.json
+0950739e2e771ab8bf3ed4586f31e1de1004668a4453706acc8abf7f84f9cd1e  sup.log
+658b788bd469043943f8e61589b0271eef920f3787e3c62f5437ae5db9261ca0  trace_highlights.txt
 </pre>
 </main></body></html>

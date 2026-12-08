@@ -21,7 +21,7 @@ def j(p):
     return json.load(open(p)) if os.path.exists(p) else None
 
 
-summary, causal, bench, ml, sec = j("summary.json"), j("causal_timeline.json"), j("benchmarks.json"), j("ml_metrics.json"), j("secpol/summary.json")
+summary, causal, bench, ml, sec = j("summary.json"), j("causal_timeline.json"), j("benchmarks.json"), j("ml_metrics.json"), j("secure/summary.json")
 chains = {c["scenario"]: c for c in causal["chains"]} if causal else {}
 checks = {c["id"]: c for c in summary["checks"]}
 
@@ -55,11 +55,13 @@ def check_rows():
     for c in summary["checks"]:
         out.append(f"| {c['id']} {c['title']} | {'PASS' if c['pass'] else 'FAIL'} |")
     if sec:
-        for c in sec["checks"]:
-            if c["id"] == "I10":
-                out.append(f"| {c['id']} {c['title']} (policy image) | {'PASS' if c['pass'] else 'FAIL'} |")
-        out.append(f"| All checks repeated on the policy-enforcing image (`verification/secpol/`) | "
+        for c in sorted(sec["checks"], key=lambda c: c["id"]):
+            if c["id"] in ("I10", "I11"):
+                out.append(f"| {c['id']} {c['title']} (secure image) | {'PASS' if c['pass'] else 'FAIL'} |")
+        out.append(f"| All checks repeated on the secure image, kernel trace included (`verification/secure/`) | "
                    f"{'PASS' if sec['all_pass'] else 'FAIL'} |")
+    for g in summary.get("known_gaps", []):
+        out.append(f"| Known gap on the default image: {g} | GAP |")
     return "\n".join(out)
 
 
@@ -105,16 +107,17 @@ def probe_rows():
         if d["scenario"] == "containment":
             st = d["state"]
     sec_st = None
-    if os.path.exists(os.path.join(V, "secpol", "snapshots.jsonl")):
-        for line in open(os.path.join(V, "secpol", "snapshots.jsonl")):
+    if os.path.exists(os.path.join(V, "secure", "snapshots.jsonl")):
+        for line in open(os.path.join(V, "secure", "snapshots.jsonl")):
             d = json.loads(line)
             if d["scenario"] == "containment":
                 sec_st = d["state"]
-    out = ["| # | Attack from the AI process | Without policy | With policy loaded |", "| ---: | :--- | :--- | :--- |"]
+    out = ["| # | Attack from the AI process | Default image | Secure image (policy + procnto -P 16) |", "| ---: | :--- | :--- | :--- |"]
     for p in st["probes"]:
         sp = next((x for x in sec_st["probes"] if x["id"] == p["id"]), None) if sec_st else None
         name = p["name"].replace("|", "\\|")
-        out.append(f"| {p['id']} | {name} | {p['result']} | {sp['result'] if sp else '-'} |")
+        res = p["result"] + (" (known gap)" if p["errno"] == 0 else "")
+        out.append(f"| {p['id']} | {name} | {res} | {sp['result'] if sp else '-'} |")
     return "\n".join(out)
 
 
@@ -136,7 +139,7 @@ block = "\n\n".join([
     loop_line(),
     "### Every check",
     check_rows(),
-    "### Containment: a compromised AI process tries 16 attacks",
+    "### Containment: a compromised AI process tries 17 attacks",
     probe_rows(),
     "### Real-time benchmark: same source, same VM shape",
     bench_rows(),
@@ -160,7 +163,7 @@ def md_table_to_html(md):
     body = [cells(l) for l in lines[2:]]
     h = "<table><tr>" + "".join(f"<th>{html.escape(c)}</th>" for c in head) + "</tr>"
     for r in body:
-        h += "<tr>" + "".join(f"<td class='{'pass' if c == 'PASS' else ('fail' if c == 'FAIL' else '')}'>{html.escape(c).replace('`', '')}</td>" for c in r) + "</tr>"
+        h += "<tr>" + "".join(f"<td class='{'pass' if c == 'PASS' else ('fail' if c in ('FAIL', 'GAP') else '')}'>{html.escape(c).replace('`', '')}</td>" for c in r) + "</tr>"
     return h + "</table>"
 
 
@@ -181,7 +184,7 @@ generated from the files in <a href="https://github.com/alexowoade/pulseguard-rt
 recorded on a QNX 8.0 target. Overall: <b class="{'pass' if summary['all_pass'] else 'fail'}">{'ALL CHECKS PASS' if summary['all_pass'] else 'SOME CHECKS FAIL'}</b>.</p>
 <h2>Faults, measured in the kernel trace</h2>{md_table_to_html(fault_rows())}<p>{html.escape(loop_line())}</p>
 <h2>Every check</h2>{md_table_to_html(check_rows())}
-<h2>Containment: a compromised AI process tries 16 attacks</h2>{md_table_to_html(probe_rows())}
+<h2>Containment: a compromised AI process tries 17 attacks</h2>{md_table_to_html(probe_rows())}
 <h2>Real-time benchmark: same source, same VM shape</h2>{md_table_to_html(bench_rows())}
 <p>Both guests: QEMU/KVM, 2 vCPUs, 1 GiB, -cpu host, -overcommit cpu-pm=on. Source: bench/rt_bench.c.</p>
 <h2>Anomaly detection on held-out episodes</h2>{md_table_to_html(ml_rows())}

@@ -73,7 +73,7 @@
     <table>
       <tr><th>process</th><th>pid</th><th>uid</th><th>prio</th></tr>
       <tr><td>supervisor</td><td id="pSup">--</td><td>0</td><td>64 / 71</td></tr>
-      <tr><td>joint_hw (drive)</td><td>--</td><td>610</td><td>80</td></tr>
+      <tr><td>joint_hw (drive)</td><td id="pHw">--</td><td>610</td><td>80</td></tr>
       <tr><td>sensor_rm (driver)</td><td id="pDrv">--</td><td>611</td><td>65 &rarr; 69 (PI)</td></tr>
       <tr><td>safety_ctrl</td><td id="pCtrl">--</td><td>612</td><td>70 / 69 / 20</td></tr>
       <tr><td>anomaly_sidecar</td><td id="pAi">--</td><td>613</td><td>15&rarr;5 sporadic</td></tr>
@@ -94,7 +94,7 @@
       <button class="danger" data-c="storm">AI CPU storm 4 s</button>
       <button data-c="wear">Bearing wear</button>
       <button data-c="drift">Encoder drift</button>
-      <button class="danger" data-c="exploit">Compromised AI: 16 attacks</button>
+      <button class="danger" data-c="exploit">Compromised AI: 17 attacks</button>
       <button data-c="clear">Clear faults</button>
       <button data-c="start">Start system</button>
       <button data-c="stop">Stop system</button>
@@ -111,7 +111,7 @@
 <script>
 const STATES = ["NORMAL", "DEGRADED_AI", "SAFE_STOP_STO", "RECOVERING"];
 const REASONS = ["", "STARTUP", "DRIVER_CRASH", "DRIVER_HANG", "LIMIT", "ENCODER"];
-const N = 600, H = { ang: [], ref: [], tau: [], ai: [] };
+const N = 240, H = { ang: [], ref: [], tau: [], ai: [] };   /* 12 s at the 20 Hz event rate */
 const $ = id => document.getElementById(id);
 const log = msg => { const l = $("log"); l.textContent = new Date().toLocaleTimeString() + "  " + msg + "\n" + l.textContent; };
 let last = {};
@@ -140,10 +140,10 @@ function drawWave() {
   x.clearRect(0, 0, w, h);
   x.strokeStyle = "#1f2d40"; x.beginPath(); x.moveTo(0, h / 2); x.lineTo(w, h / 2); x.stroke();
   const line = (arr, col, scale) => { x.strokeStyle = col; x.lineWidth = 1.6; x.beginPath();
-    arr.forEach((v, i) => { const px = i * w / N, py = h / 2 - v * scale; i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.stroke(); };
+    arr.forEach((v, i) => { const px = i * w / (N - 1), py = h / 2 - v * scale; i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.stroke(); };
   line(H.ref, "#64748b", 110); line(H.ang, "#38bdf8", 110); line(H.tau, "#f59e0b", 8);
   x.strokeStyle = "#a78bfa"; x.lineWidth = 1.6; x.beginPath();
-  H.ai.forEach((v, i) => { const px = i * w / N, py = h - 4 - v * (h / 2 - 10); i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.stroke();
+  H.ai.forEach((v, i) => { const px = i * w / (N - 1), py = h - 4 - v * (h / 2 - 10); i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.stroke();
 }
 
 function drawHist(b) {
@@ -198,7 +198,7 @@ const esc = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", 
 function renderEvidence(e) {
   const rows = (sum, tag) => (sum && sum.checks || []).map(c =>
     `<tr><td class="${c.pass ? "pass" : "fail"}">${c.pass ? "PASS" : "FAIL"}</td><td>${esc(c.id)}</td><td>${esc(c.title)}${tag}</td></tr>`).join("");
-  $("checks").innerHTML = e.summary ? `<table>${rows(e.summary, "")}${e.summary_secpol ? rows({checks: e.summary_secpol.checks.filter(c => c.id === "I10")}, " <i>(policy image)</i>") : ""}</table>`
+  $("checks").innerHTML = e.summary ? `<table>${rows(e.summary, "")}${e.summary_secure ? rows({checks: e.summary_secure.checks.filter(c => c.id === "I10" || c.id === "I11")}, " <i>(secure image)</i>") : ""}</table>`
     : "No verification yet: run scripts/run_verification.sh";
   const ch = (e.causal && e.causal.chains || []).filter(c => c.inject_to_torque_off_ms !== null || c.probes);
   $("chains").innerHTML = ch.length ? "<table><tr><th>fault</th><th>torque off</th><th>recovered</th><th>sequence</th></tr>" + ch.map(c =>
@@ -224,6 +224,12 @@ function renderEvidence(e) {
 }
 
 fetch("/api/evidence").then(r => r.json()).then(renderEvidence).catch(() => {});
+/* Fields not in the 50 Hz packet (drive pid, secpol) come from the target every 5 s */
+async function pollLive() {
+  try { const j = await (await fetch("/api/live")).json(); if (j.pids) $("pHw").textContent = j.pids.joint_hw || "--"; } catch (e) {}
+  setTimeout(pollLive, 5000);
+}
+pollLive();
 new EventSource("/events").onmessage = ev => onTelemetry(JSON.parse(ev.data));
 </script>
 </body>

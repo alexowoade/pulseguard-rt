@@ -1,0 +1,21 @@
+# Rules added by hand on top of the learned base policy. Each one says why.
+
+# tracelogger cannot be learned: in develop mode secpolgenerate itself owns
+# the trace facility, so the root shell's use of it is never observed.
+# Needed for scripts/run_verification.sh (kernel trace) in secure mode.
+allow user_root_t self:ability { trace };
+
+# sshd on x86_64 in secure mode calls initgroups()/setgid() for root logins,
+# which develop-mode learning does not record (same finding as
+# github.com/DmitriyTopka/qnx-blueprint demo/cockpit/secpol/README.md).
+allow sshd_t self:ability { setuid:0 setgid:0 };
+
+# procnto -P 16 (image/opt_pg_prio_ceiling) makes priorities 16 and above
+# privileged. Two base services run non-root at priority 21 (pidin on the
+# default image: devb-eide uid 20, io-sock uid 33); without these rules they
+# cannot set their priority and io-sock aborts. Grant exactly 0-21, nothing
+# above, to those types only. The AI's type gets nothing above 15.
+allow devb_t self:ability { nonroot priority:0-21 };
+allow devb_t__run self:ability { nonroot priority:0-21 };
+allow io_sock_t self:ability { nonroot priority:0-21 };
+allow io_sock_t__run self:ability { nonroot priority:0-21 };
