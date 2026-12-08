@@ -1,0 +1,20 @@
+[0] BASELINE: seq=1905 state=0 sto=0 fault=0 respawns=0 to=0 err=0 pids(sup=2506771,ctrl=2514966,drv=2514965,ai=2514967) ang=0.321 tau=0.18Nm ai=0.109 jit=12.1us(max 307.7us) recov=0.00ms storm=0
+[1] INJECT SIGKILL sensor_rm
+[fault_inject] sending SIGKILL to sensor_rm PID 2514965
+[1] POST-SIGKILL: seq=4980 state=0 sto=0 fault=0 respawns=1 to=0 err=1 pids(sup=2506771,ctrl=2514966,drv=2596885,ai=2514967) ang=0.569 tau=1.11Nm ai=0.109 jit=41.8us(max 661.1us) recov=6.99ms storm=0
+[2] INJECT DRIVER HANG (TimerTimeout + io_unblock)
+[fault_inject] sensor fault_mode=1 severity=1.00 injected
+[2] POST-HANG: seq=7033 state=0 sto=0 fault=0 respawns=2 to=1 err=1 pids(sup=2506771,ctrl=2514966,drv=2654229,ai=2514967) ang=-0.588 tau=-1.11Nm ai=0.109 jit=9.1us(max 661.1us) recov=7.98ms storm=0
+[3] INJECT 100% AI CPU STORM (3s, SCHED_SPORADIC isolation)
+[fault_inject] AI sidecar CPU storm=3 s triggered
+[3] POST-STORM: seq=11950 state=0 sto=0 fault=0 respawns=2 to=1 err=1 pids(sup=2506771,ctrl=2514966,drv=2654229,ai=2514967) ang=-0.282 tau=-0.10Nm ai=0.109 jit=35.5us(max 661.1us) recov=7.98ms storm=0
+[4] INJECT BEARING WEAR (C MLP pre-ceiling advisory)
+[fault_inject] sensor fault_mode=2 severity=0.90 injected
+[4] POST-WEAR: seq=15000 state=1 sto=0 fault=2 respawns=2 to=1 err=1 pids(sup=2506771,ctrl=2514966,drv=2654229,ai=2514967) ang=-0.184 tau=7.96Nm ai=0.999 jit=44.1us(max 661.1us) recov=7.98ms storm=0
+[fault_inject] AI sidecar CPU storm=0 s triggered
+[fault_inject] sensor fault_mode=0 severity=0.00 injected
+[5] INJECT ENCODER DRIFT (C MLP pre-ceiling advisory)
+[fault_inject] sensor fault_mode=3 severity=0.95 injected
+[5] POST-DRIFT: seq=20069 state=1 sto=0 fault=3 respawns=2 to=1 err=1 pids(sup=2506771,ctrl=2514966,drv=2654229,ai=2514967) ang=-0.716 tau=7.44Nm ai=0.999 jit=56.3us(max 661.1us) recov=7.98ms storm=0
+[fault_inject] AI sidecar CPU storm=0 s triggered
+[fault_inject] sensor fault_mode=0 severity=0.00 injected

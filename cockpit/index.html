@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>PulseGuard-RT — QNX 8.0 Operator Cockpit</title>
+<style>
+  :root {
+    --bg: #0b1017; --panel: #121a24; --border: #223042;
+    --text: #e6edf3; --muted: #8b9bb0;
+    --green: #22c55e; --amber: #f59e0b; --red: #ef4444; --cyan: #38bdf8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--bg); color: var(--text); }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--border); background: #0f1620; }
+  .title { font-size: 16px; font-weight: 700; letter-spacing: 0.5px; }
+  .badge { padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 700; }
+  .b-ok { background: #14532d; color: #86efac; }
+  .b-warn { background: #78350f; color: #fde68a; }
+  .b-err { background: #7f1d1d; color: #fca5a5; }
+  .b-off { background: #1e293b; color: #94a3b8; }
+  .grid { display: grid; grid-template-columns: 320px 1fr 340px; gap: 14px; padding: 14px; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+  h3 { margin: 0 0 10px 0; font-size: 12px; color: var(--cyan); text-transform: uppercase; letter-spacing: 0.8px; }
+  canvas { width: 100%; background: #080c12; border: 1px solid #1b2736; border-radius: 6px; display: block; }
+  .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .metric { background: #0d141d; border: 1px solid #1d2a3a; border-radius: 6px; padding: 8px; }
+  .metric .k { font-size: 10px; color: var(--muted); }
+  .metric .v { font-size: 15px; font-weight: 700; margin-top: 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid #1d2a3a; }
+  th { color: var(--muted); font-size: 11px; }
+  .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  button { background: #192433; color: var(--text); border: 1px solid #2d3f57; border-radius: 6px; padding: 8px 10px; font-family: inherit; font-size: 12px; cursor: pointer; font-weight: 600; }
+  button:hover { background: #233348; border-color: var(--cyan); }
+  button.danger { border-color: #7f1d1d; color: #fca5a5; }
+  button.danger:hover { background: #450a0a; border-color: var(--red); }
+  button.warn { border-color: #78350f; color: #fde68a; }
+  button.warn:hover { background: #451a03; border-color: var(--amber); }
+  button.good { border-color: #14532d; color: #86efac; }
+  button.good:hover { background: #052e16; border-color: var(--green); }
+  #logBox { margin-top: 8px; font-size: 11px; color: var(--muted); min-height: 22px; }
+  .bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 0 14px 14px 14px; }
+  pre { margin: 0; background: #080c12; border: 1px solid #1b2736; border-radius: 6px; padding: 10px; font-size: 11px; max-height: 210px; overflow: auto; color: #cbd5e1; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <div class="title">PULSEGUARD-RT // QNX 8.0 MICROKERNEL SAFETY COCKPIT (ISO/TS 15066)</div>
+  <div style="display:flex;gap:8px;align-items:center;">
+    <span id="connBadge" class="badge b-off">DISCONNECTED</span>
+    <span id="stateBadge" class="badge b-off">STATE: --</span>
+    <button class="good" onclick="api('/api/system/start')">Start QNX Stack</button>
+    <button onclick="api('/api/system/stop')">Stop Stack</button>
+  </div>
+</header>
+
+<div class="grid">
+  <!-- Left: Animated Cobotic Joint Arm -->
+  <div class="panel">
+    <h3>Robotic Joint Plant (±90° / ±15 Nm)</h3>
+    <canvas id="armCanvas" width="290" height="260"></canvas>
+    <div class="metrics">
+      <div class="metric"><div class="k">JOINT ANGLE</div><div class="v" id="mAngle">0.000 rad</div></div>
+      <div class="metric"><div class="k">MEASURED TORQUE</div><div class="v" id="mTorque">0.00 Nm</div></div>
+      <div class="metric"><div class="k">AI ANOMALY SCORE</div><div class="v" id="mAi">0.000</div></div>
+      <div class="metric"><div class="k">LAST RECOVERY</div><div class="v" id="mRecov">0.00 ms</div></div>
+    </div>
+  </div>
+
+  <!-- Center: Live 1 kHz Waveforms -->
+  <div class="panel">
+    <h3>Live Telemetry Waveforms (Angle, Torque &amp; AI Residual Score)</h3>
+    <canvas id="waveCanvas" width="640" height="250"></canvas>
+    <h3 style="margin-top:12px;">1 kHz Loop Jitter Histogram (µs)</h3>
+    <canvas id="jitCanvas" width="640" height="90"></canvas>
+  </div>
+
+  <!-- Right: 4-Process Matrix + Chaos Controls -->
+  <div class="panel">
+    <h3>4-Process QNX 8.0 Microkernel Matrix</h3>
+    <table>
+      <thead><tr><th>Process</th><th>PID</th><th>Sched</th><th>Role</th></tr></thead>
+      <tbody>
+        <tr><td>safety_ctrl</td><td id="pCtrl">--</td><td>60f</td><td>1 kHz RT Loop</td></tr>
+        <tr><td>sensor_rm</td><td id="pDrv">--</td><td>50f→60f</td><td>/dev/pulseguard</td></tr>
+        <tr><td>supervisor</td><td id="pSup">--</td><td>40f</td><td>posix_spawn</td></tr>
+        <tr><td>anomaly_sidecar</td><td id="pAi">--</td><td>15s/5s</td><td>C MLP Sandbox</td></tr>
+      </tbody>
+    </table>
+    <div class="metrics" style="margin-bottom:12px;">
+      <div class="metric"><div class="k">CYCLE SEQ</div><div class="v" id="mSeq">0</div></div>
+      <div class="metric"><div class="k">DRIVER RESPAWNS</div><div class="v" id="mRespawn">0</div></div>
+    </div>
+
+    <h3>One-Click Chaos Injection</h3>
+    <div class="btn-grid">
+      <button class="danger" onclick="api('/api/chaos/kill')">SIGKILL Driver</button>
+      <button class="danger" onclick="api('/api/chaos/hang')">Hang / Deadlock</button>
+      <button class="warn" onclick="api('/api/chaos/storm')">100% AI CPU Storm</button>
+      <button class="warn" onclick="api('/api/chaos/wear')">Bearing Wear</button>
+      <button class="warn" onclick="api('/api/chaos/drift')">Encoder Drift</button>
+      <button class="good" onclick="api('/api/chaos/clear')">Clear Faults</button>
+    </div>
+    <div id="logBox">Ready. Click "Start QNX Stack" if telemetry is disconnected.</div>
+  </div>
+</div>
+
+<div class="bottom">
+  <div class="panel">
+    <h3>Decoded Kernel Trace (tracelogger + traceprinter)</h3>
+    <pre id="tracePre">Loading verification/traceprinter_highlights.txt...</pre>
+  </div>
+  <div class="panel">
+    <h3>Structured Flight Recorder (slog2info + SHA-256)</h3>
+    <pre id="slogPre">Loading verification/pg_slog2_dump.txt...</pre>
+  </div>
+</div>
+
+<script>
+const STATES = ["NORMAL", "DEGRADED_AI", "SAFE_STOP_STO", "RECOVERING"];
+const hist = { ang: [], tgt: [], tau: [], ai: [] };
+let prevRespawn = null, flashUntil = 0;
+const MAX_PTS = 180;
+
+async function api(url) {
+  const lb = document.getElementById("logBox");
+  lb.textContent = "Executing " + url + "...";
+  try {
+    const r = await fetch(url, { method: "POST" });
+    const j = await r.json();
+    lb.textContent = (j.ok ? "OK: " : "ERR: ") + (j.output || "done");
+  } catch (e) {
+    lb.textContent = "ERR: " + e.message;
+  }
+}
+
+async function loadTraces() {
+  try {
+    const r = await fetch("/api/trace");
+    const j = await r.json();
+    document.getElementById("tracePre").textContent = j.traceprinter;
+    document.getElementById("slogPre").textContent = j.slog2 + "\n--- SHA-256 MANIFEST ---\n" + j.sha256;
+  } catch (e) {}
+}
+loadTraces();
+
+function drawArm(d) {
+  const c = document.getElementById("armCanvas"), ctx = c.getContext("2d");
+  ctx.clearRect(0, 0, c.width, c.height);
+  const cx = c.width / 2, cy = 195, r = 115;
+
+  // +-90 deg ISO/TS 15066 safe sector
+  ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 10;
+  ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI, 2 * Math.PI); ctx.stroke();
+
+  // Hard walls at +-90 deg
+  ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(cx - r - 12, cy); ctx.lineTo(cx - r + 10, cy);
+  ctx.moveTo(cx + r - 10, cy); ctx.lineTo(cx + r + 12, cy); ctx.stroke();
+
+  // Target ghost arm
+  const ta = -Math.PI / 2 + d.target_angle_rad;
+  ctx.strokeStyle = "rgba(56,189,248,0.35)"; ctx.lineWidth = 4; ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ta) * r, cy + Math.sin(ta) * r); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Actual joint arm
+  const aa = -Math.PI / 2 + d.angle_rad;
+  ctx.strokeStyle = d.sto_active ? "#ef4444" : (d.safety_state === 1 ? "#f59e0b" : "#22c55e");
+  ctx.lineWidth = 8; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(aa) * r, cy + Math.sin(aa) * r); ctx.stroke();
+
+  // Pivot + STO clamp
+  ctx.fillStyle = d.sto_active ? "#ef4444" : "#38bdf8";
+  ctx.beginPath(); ctx.arc(cx, cy, 12, 0, 2 * Math.PI); ctx.fill();
+  ctx.fillStyle = "#e6edf3"; ctx.font = "11px monospace";
+  ctx.fillText(d.sto_active ? "STO + BRAKE CLAMPED" : "ACTUATOR ENABLED", 10, 20);
+  ctx.fillText("Jit: " + d.loop_jitter_us + " us (max " + d.max_jitter_us + " us)", 10, 248);
+}
+
+function drawWaves() {
+  const c = document.getElementById("waveCanvas"), ctx = c.getContext("2d");
+  const w = c.width, h = c.height;
+  ctx.clearRect(0, 0, w, h);
+
+  // Midline
+  ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+
+  const plot = (arr, color, scale, offsetY) => {
+    if (arr.length < 2) return;
+    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath();
+    arr.forEach((v, i) => {
+      const x = (i / (MAX_PTS - 1)) * w;
+      const y = offsetY - v * scale;
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  };
+
+  plot(hist.tgt, "rgba(56,189,248,0.45)", 65, h / 2);
+  plot(hist.ang, "#22c55e", 65, h / 2);
+  plot(hist.tau, "#f59e0b", 7.0, h / 2);
+  plot(hist.ai, "#ef4444", 90, h - 15);
+
+  ctx.font = "11px monospace";
+  ctx.fillStyle = "#22c55e"; ctx.fillText("Angle (rad)", 10, 16);
+  ctx.fillStyle = "#38bdf8"; ctx.fillText("Target", 105, 16);
+  ctx.fillStyle = "#f59e0b"; ctx.fillText("Torque (Nm, ±15 limit)", 165, 16);
+  ctx.fillStyle = "#ef4444"; ctx.fillText("AI Score (0-1)", 340, 16);
+}
+
+function drawJitter(buckets) {
+  const c = document.getElementById("jitCanvas"), ctx = c.getContext("2d");
+  ctx.clearRect(0, 0, c.width, c.height);
+  const labels = ["<50µs", "50-150µs", "150-300µs", "300-600µs", "≥600µs"];
+  const maxV = Math.max(1, ...buckets);
+  const bw = (c.width - 60) / 5;
+  buckets.forEach((v, i) => {
+    const bh = (v / maxV) * 52;
+    const x = 30 + i * bw + 10;
+    ctx.fillStyle = i < 2 ? "#22c55e" : (i < 4 ? "#f59e0b" : "#ef4444");
+    ctx.fillRect(x, 66 - bh, bw - 20, bh);
+    ctx.fillStyle = "#94a3b8"; ctx.font = "11px monospace";
+    ctx.fillText(labels[i], x, 82);
+    ctx.fillStyle = "#e6edf3";
+    ctx.fillText(String(v), x + 4, 62 - bh);
+  });
+}
+
+const es = new EventSource("/events");
+es.onmessage = (ev) => {
+  const d = JSON.parse(ev.data);
+  const cb = document.getElementById("connBadge");
+  cb.textContent = d.connected ? "QNX 8.0 LIVE (io-sock UDP)" : "DISCONNECTED";
+  cb.className = "badge " + (d.connected ? "b-ok" : "b-off");
+
+  if (prevRespawn !== null && d.respawn_count > prevRespawn) {
+    flashUntil = Date.now() + 1800;
+    document.getElementById("logBox").textContent =
+      "HEALED: STO clamped & sensor_rm respawned (PID " + d.pid_sensor + ") in " + d.last_recovery_ms.toFixed(2) + " ms";
+  }
+  prevRespawn = d.respawn_count;
+
+  const sb = document.getElementById("stateBadge");
+  if (Date.now() < flashUntil) {
+    sb.textContent = "STO -> HEALED (" + d.last_recovery_ms.toFixed(2) + " ms)";
+    sb.className = "badge b-err";
+  } else {
+    sb.textContent = "STATE: " + (STATES[d.safety_state] || "UNKNOWN");
+    sb.className = "badge " + (d.safety_state === 0 ? "b-ok" : (d.safety_state === 2 ? "b-err" : "b-warn"));
+  }
+
+  document.getElementById("mAngle").textContent = d.angle_rad.toFixed(3) + " rad";
+  document.getElementById("mTorque").textContent = d.measured_torque_nm.toFixed(2) + " Nm";
+  document.getElementById("mAi").textContent = d.ai_anomaly_score.toFixed(3);
+  document.getElementById("mRecov").textContent = d.last_recovery_ms.toFixed(2) + " ms";
+  document.getElementById("mSeq").textContent = d.cycle_seq;
+  document.getElementById("mRespawn").textContent = d.respawn_count;
+
+  document.getElementById("pCtrl").textContent = d.pid_ctrl || "--";
+  document.getElementById("pDrv").textContent = d.pid_sensor || "--";
+  document.getElementById("pSup").textContent = d.pid_supervisor || "--";
+  document.getElementById("pAi").textContent = d.pid_sidecar || "--";
+
+  hist.ang.push(d.angle_rad); hist.tgt.push(d.target_angle_rad);
+  hist.tau.push(d.measured_torque_nm); hist.ai.push(d.ai_anomaly_score);
+  for (const k in hist) if (hist[k].length > MAX_PTS) hist[k].shift();
+
+  drawArm(d);
+  drawWaves();
+  drawJitter(d.jitter_buckets || [0,0,0,0,0]);
+};
+</script>
+</body>
+</html>

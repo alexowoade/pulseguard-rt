@@ -1,0 +1,17 @@
+=== QNX TARGET IDENTITY ===
+QNX pulseguard 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+CPU:X86_64 Release:8.0.0  FreeMem:855MB/1023MB BootTime:Dec 08 02:06:12 UTC 2026
+Processes: 19, Threads: 104
+Processor1: 197294 Core i7/5/3 Stepping 9 2195MHz FPU 
+Processor2: 197294 Core i7/5/3 Stepping 9 2195MHz FPU 
+=== 4-PROCESS SCHEDULING & PRIORITY INHERITANCE ===
+     pid name               prio ExtSched            
+ 2506771 supervisor          40f                     
+ 2506771 supervisor          40f                     
+ 2514965 sensor_rm           60f                     
+ 2514966 safety_ctrl         60f                     
+ 2514967 anomaly_sidecar      5s                     
+ 2514967 anomaly_sidecar     15s                     
+ 2519060 pidin               10r                     
+=== /dev/pulseguard/sensor (io_read) ===
+pid=2514965 steps=1890 angle=0.3333 rad vel=-0.8270 rad/s tau_meas=0.201 Nm tau_mod=0.201 Nm sto=0 fault=0

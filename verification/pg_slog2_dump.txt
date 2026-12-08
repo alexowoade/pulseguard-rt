@@ -1,0 +1,54 @@
+Dec 08 02:31:48.680          pg_supervisor.2506771                 main*     0  supervisor[2506771] procmgr_ability (SPAWN retained, REBOOT denied) rc=0
+Dec 08 02:31:48.681          pg_supervisor.2506771                 main      0  supervisor[2506771] spawned sensor_rm -> PID 2514965
+Dec 08 02:31:48.684           pg_sensor_rm.2514965                 main*     0  sensor_rm[2514965] procmgr_ability lock rc=0
+Dec 08 02:31:48.684           pg_sensor_rm.2514965                 main      0  sensor_rm[2514965] attached /dev/pulseguard/sensor at SCHED_FIFO prio 50
+Dec 08 02:31:48.809          pg_supervisor.2506771                 main      0  supervisor[2506771] spawned safety_ctrl -> PID 2514966
+Dec 08 02:31:48.817         pg_safety_ctrl.2514966                 main*     0  safety_ctrl[2514966] procmgr_ability lock rc=0
+Dec 08 02:31:48.817         pg_safety_ctrl.2514966                 main      0  safety_ctrl[2514966] started 1kHz SCHED_FIFO prio 60 cps=2195051118
+Dec 08 02:31:48.935          pg_supervisor.2506771                 main      0  supervisor[2506771] spawned anomaly_sidecar -> PID 2514967
+Dec 08 02:31:48.940     pg_anomaly_sidecar.2514967                 main*     0  anomaly_sidecar[2514967] sandboxed with SCHED_SPORADIC (hi=15 lo=5 budget=15ms/100ms)
+Dec 08 02:31:48.941     pg_anomaly_sidecar.2514967                 main      0  anomaly_sidecar[2514967] procmgr_ability lock rc=0
+Dec 08 02:31:49.992     pg_anomaly_sidecar.2514967                 main      0  anomaly_sidecar[2514967] score=0.109 res=0.00Nm track=0.006rad
+Dec 08 02:31:51.042     pg_anomaly_sidecar.2514967                 main      0  anomaly_sidecar[2514967] score=0.109 res=0.00Nm track=0.249rad
+Dec 08 02:31:51.765          pg_supervisor.2506771                 main      0  supervisor[2506771] sensor_rm[2514965] exited (status=0x9) -> respawning immediately
+Dec 08 02:31:51.766         pg_safety_ctrl.2514966                 main      0  safety_ctrl[2514966] STO+BRAKE engaged on IPC err=9 (Bad file descriptor) at seq=2948
+Dec 08 02:31:51.767          pg_supervisor.2506771                 main      0  supervisor[2506771] spawned sensor_rm -> PID 2596885
+Dec 08 02:31:51.770           pg_sensor_rm.2596885                 main*     0  sensor_rm[2596885] procmgr_ability lock rc=0
+Dec 08 02:31:51.770           pg_sensor_rm.2596885                 main      0  sensor_rm[2596885] attached /dev/pulseguard/sensor at SCHED_FIFO prio 50
+Dec 08 02:31:51.773         pg_safety_ctrl.2514966                 main      0  safety_ctrl[2514966] re-opened /dev/pulseguard/sensor after fault
+Dec 08 02:31:51.773         pg_safety_ctrl.2514966                 main      0  safety_ctrl[2514966] RECOVERED with sensor_rm[2596885] in 6.99 ms (bumpless)
+Dec 08 02:31:52.092     pg_anomaly_sidecar.2514967                 main      0  anomaly_sidecar[2514967] score=0.109 res=0.00Nm track=0.246rad
+Dec 08 02:31:53.142     pg_anomaly_sidecar.2514967                 main      0  anomaly_sidecar[2514967] score=0.109 res=0.00Nm track=0.242rad
+Dec 08 02:31:53.824           pg_sensor_rm.2596885                 main      0  sensor_rm[2596885] fault_mode=1 severity=1.00
+Dec 08 02:31:53.826           pg_sensor_rm.2596885                 main      0  sensor_rm[2596885] io_unblock released timed-out client rcvid=5190398574839463937
+Dec 08 02:31:53.826         pg_safety_ctrl.2514966                 main      0  safety_ctrl[2514966] STO+BRAKE engaged on IPC err=260 (Connection timed out) at seq=5007
+Dec 08 02:31:53.826          pg_supervisor.2506771                 main      0  supervisor[2506771] received DRIVER_HUNG pulse -> killing hung sensor_rm PID 2596885
+Dec 08 02:31:53.826          pg_supervisor.2506771                 main      0  supervisor[2506771] sensor_rm[2596885] exited (status=0x9) -> respawning immediately
+Dec 08 02:31:53.828          pg_supervisor.2506771                 main      0  supervisor[2506771] spawned sensor_rm -> PID 2654229
+Dec 08 02:31:53.831           pg_sensor_rm.2654229                 main*     0  sensor_rm[2654229] procmgr_ability lock rc=0
+Dec 08 02:31:53.831           pg_sensor_rm.2654229                 main      0  sensor_rm[2654229] attached /dev/pulseguard/sensor at SCHED_FIFO prio 50
+Dec 08 02:31:53.833         pg_safety_ctrl.2514966                 main      0  safety_ctrl[2514966] re-opened /dev/pulseguard/sensor after fault
+Dec 08 02:31:53.833         pg_safety_ctrl.2514966                 main      0  safety_ctrl[2514966] RECOVERED with sensor_rm[2654229] in 7.98 ms (bumpless)
+Dec 08 02:31:55.242     pg_anomaly_sidecar.2514967                 main      0  anomaly_sidecar[2514967] score=0.109 res=0.00Nm track=0.231rad
+Dec 08 02:31:56.296     pg_anomaly_sidecar.2514967                 main      0  anomaly_sidecar[2514967] score=0.109 res=0.00Nm track=0.108rad
+Dec 08 02:31:56.751     pg_anomaly_sidecar.2514967                 main      0  anomaly_sidecar[2514967] CPU storm command=3 sec
+Dec 08 02:31:56.758     pg_anomaly_sidecar.2514967                 main      0  anomaly_sidecar[2514967] ENTERING 100% CPU STORM for 3 s
+Dec 08 02:31:59.758     pg_anomaly_sidecar.2514967                 main      0  anomaly_sidecar[2514967] CPU storm ended (sink=1.277)
+Dec 08 02:32:00.347     pg_anomaly_sidecar.2514967                 main      0  anomaly_sidecar[2514967] score=0.109 res=0.00Nm track=0.126rad
+Dec 08 02:32:00.793           pg_sensor_rm.2654229                 main      0  sensor_rm[2654229] fault_mode=2 severity=0.90
+Dec 08 02:32:00.872         pg_safety_ctrl.2514966                 main      0  safety_ctrl[2514966] AI advisory score=0.782 -> protective derating
+Dec 08 02:32:01.397     pg_anomaly_sidecar.2514967                 main      0  anomaly_sidecar[2514967] score=1.000 res=5.22Nm track=0.443rad
+Dec 08 02:32:02.447     pg_anomaly_sidecar.2514967                 main      0  anomaly_sidecar[2514967] score=1.000 res=9.25Nm track=0.354rad
+Dec 08 02:32:03.497     pg_anomaly_sidecar.2514967                 main      0  anomaly_sidecar[2514967] score=1.000 res=9.25Nm track=0.080rad
+Dec 08 02:32:03.830     pg_anomaly_sidecar.2514967                 main      0  anomaly_sidecar[2514967] CPU storm command=0 sec
+Dec 08 02:32:03.830           pg_sensor_rm.2654229                 main      0  sensor_rm[2654229] fault_mode=0 severity=0.00
+Dec 08 02:32:04.169         pg_safety_ctrl.2514966                 main      0  safety_ctrl[2514966] AI advisory cleared (score=0.307) -> NORMAL
+Dec 08 02:32:04.547     pg_anomaly_sidecar.2514967                 main      0  anomaly_sidecar[2514967] score=0.109 res=0.00Nm track=0.076rad
+Dec 08 02:32:05.597     pg_anomaly_sidecar.2514967                 main      0  anomaly_sidecar[2514967] score=0.109 res=0.00Nm track=0.150rad
+Dec 08 02:32:05.863           pg_sensor_rm.2654229                 main      0  sensor_rm[2654229] fault_mode=3 severity=0.95
+Dec 08 02:32:06.374         pg_safety_ctrl.2514966                 main      0  safety_ctrl[2514966] AI advisory score=0.730 -> protective derating
+Dec 08 02:32:06.647     pg_anomaly_sidecar.2514967                 main      0  anomaly_sidecar[2514967] score=0.993 res=2.98Nm track=0.240rad
+Dec 08 02:32:07.697     pg_anomaly_sidecar.2514967                 main      0  anomaly_sidecar[2514967] score=1.000 res=4.56Nm track=0.377rad
+Dec 08 02:32:08.747     pg_anomaly_sidecar.2514967                 main      0  anomaly_sidecar[2514967] score=1.000 res=4.56Nm track=0.728rad
+Dec 08 02:32:08.898     pg_anomaly_sidecar.2514967                 main      0  anomaly_sidecar[2514967] CPU storm command=0 sec
+Dec 08 02:32:08.898           pg_sensor_rm.2654229                 main      0  sensor_rm[2654229] fault_mode=0 severity=0.00
