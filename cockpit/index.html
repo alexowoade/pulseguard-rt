@@ -123,9 +123,13 @@ const log = msg => { const l = $("log"); l.textContent = new Date().toLocaleTime
 let last = {};
 let prev = null, pending = null, bannerTimer = null;
 
+/* A banner stays 20 s (long enough to film), a red STO banner never hides a
+ * green HEALED one that follows it, and a click dismisses it. */
+const BANNER_MS = 20000;
 function banner(cls, text) {
-  const b = $("banner"); b.className = cls; b.textContent = text;
-  clearTimeout(bannerTimer); bannerTimer = setTimeout(() => { b.className = ""; }, 9000);
+  const b = $("banner");
+  b.className = cls; b.textContent = text + "  (click to dismiss)";
+  clearTimeout(bannerTimer); bannerTimer = setTimeout(() => { b.className = ""; }, BANNER_MS);
   log(text);
 }
 
@@ -272,6 +276,7 @@ function renderEvidence(e) {
   }
 }
 
+$("banner").onclick = () => { $("banner").className = ""; };
 fetch("/api/evidence").then(r => r.json()).then(renderEvidence).catch(() => {});
 /* Fields not in the 50 Hz packet (drive pid, secpol) come from the target every 5 s */
 async function pollLive() {

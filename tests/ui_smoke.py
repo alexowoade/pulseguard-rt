@@ -63,7 +63,8 @@ try:
         checks: document.querySelectorAll('#checks tr').length,
         chains: document.querySelectorAll('#chains tr').length,
         log: document.getElementById('log').textContent.slice(0, 300),
-        drivePid: document.getElementById('pHw').textContent })""")["result"]["value"]
+        drivePid: document.getElementById('pHw').textContent,
+        banner: document.getElementById('banner').className + ' | ' + document.getElementById('banner').textContent })""")["result"]["value"]
     if png:
         shot = call("Page.captureScreenshot", format="png")
         open(png, "wb").write(base64.b64decode(shot["data"]))
