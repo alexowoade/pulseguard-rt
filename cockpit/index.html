@@ -32,6 +32,11 @@
   .buttons { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
   pre { white-space:pre-wrap; margin:0; font-size:11px; max-height:260px; overflow:auto; color:#cbd5e1; }
   .pass { color:var(--ok); } .fail { color:var(--bad); }
+  #banner { display:none; margin:10px 12px 0; padding:10px 14px; border-radius:6px; font-size:14px; font-weight:700; }
+  #banner.heal { display:block; background:#052e16; border:1px solid #22c55e; color:#86efac; }
+  #banner.warn { display:block; background:#451a03; border:1px solid #f59e0b; color:#fde68a; }
+  #banner.bad { display:block; background:#450a0a; border:1px solid #ef4444; color:#fca5a5; }
+  #banner.ai { display:block; background:#2e1065; border:1px solid #a78bfa; color:#ddd6fe; }
   #log { height:130px; overflow:auto; font-size:11px; background:#0b131d; border:1px solid var(--line); border-radius:4px; padding:6px; }
   @media (max-width:1100px) { main, .wide { grid-template-columns:1fr; } }
 </style>
@@ -47,6 +52,7 @@
     <a href="/api/report"><span class="badge">DOWNLOAD SIGNED REPORT</span></a>
   </div>
 </header>
+<div id="banner" role="status" aria-live="polite"></div>
 <main>
   <section>
     <h2>Joint</h2>
@@ -115,6 +121,41 @@ const N = 240, H = { ang: [], ref: [], tau: [], ai: [] };   /* 12 s at the 20 Hz
 const $ = id => document.getElementById(id);
 const log = msg => { const l = $("log"); l.textContent = new Date().toLocaleTimeString() + "  " + msg + "\n" + l.textContent; };
 let last = {};
+let prev = null, pending = null, bannerTimer = null;
+
+function banner(cls, text) {
+  const b = $("banner"); b.className = cls; b.textContent = text;
+  clearTimeout(bannerTimer); bannerTimer = setTimeout(() => { b.className = ""; }, 9000);
+  log(text);
+}
+
+/* Telemetry arrives every 20 ms but a driver restart keeps torque off for only
+ * a few ms, so recoveries are detected from the supervisor's counters, and the
+ * banner waits for the packet that carries the new recovery time. */
+function detectEvents(d) {
+  if (!prev || d.cycle_seq === undefined) { prev = d; return; }
+  const p = prev;
+  if (d.respawn_sensor > p.respawn_sensor) {
+    const hung = d.hang_kills > p.hang_kills;
+    pending = { what: (hung ? "hung driver killed and restarted" : "driver restarted") + ` (sensor_rm PID ${p.pid_sensor} -> ${d.pid_sensor})`,
+                rec: p.last_recovery_ms, t: Date.now() };
+  }
+  if (d.respawn_ctrl > p.respawn_ctrl || (p.pid_ctrl && d.pid_ctrl && d.pid_ctrl !== p.pid_ctrl)) {
+    const wdt = d.drive_wdt_trips > p.drive_wdt_trips;
+    pending = { what: (wdt ? "drive watchdog cut torque, controller replaced" : "controller restarted") + ` (safety_ctrl PID ${p.pid_ctrl} -> ${d.pid_ctrl})`,
+                rec: -1, t: Date.now() };
+  }
+  if (d.sto_active && !p.sto_active) banner("bad", "STO: torque off, brake applied (" + (REASONS[d.sto_reason] || "?") + ")");
+  if (pending && !d.sto_active && (d.last_recovery_ms !== pending.rec || Date.now() - pending.t > 1500)) {
+    banner("heal", `HEALED: ${pending.what}. Torque back on after ${d.last_recovery_ms.toFixed(2)} ms, no reboot.`);
+    pending = null;
+  }
+  if (d.safety_state === 1 && p.safety_state === 0) banner("ai", `AI ADVISORY: score ${d.ai_anomaly_score.toFixed(2)}, motion derated. Hard limits unchanged.`);
+  if (d.safety_state === 0 && p.safety_state === 1) banner("heal", "AI advisory cleared: full motion restored.");
+  if (d.ai_storm_active && !p.ai_storm_active) banner("warn", "AI CPU STORM: AI process burning 100% CPU inside its sporadic budget. Watch the deadline misses: they should not move.");
+  if (!d.ai_storm_active && p.ai_storm_active) banner("heal", `AI CPU storm over. Deadline misses ${p.deadline_misses} -> ${d.deadline_misses}.`);
+  prev = d;
+}
 
 function setBadge(el, text, cls) { el.textContent = text; el.className = "badge " + (cls || ""); }
 
@@ -162,6 +203,7 @@ function drawHist(b) {
 
 function onTelemetry(d) {
   last = d;
+  if (d.connected) detectEvents(d);
   setBadge($("bConn"), d.connected ? "QNX LIVE " + d.packets + " pkts" : "NO TELEMETRY", d.connected ? "ok" : "");
   if (!d.connected || d.cycle_seq === undefined) return;
   setBadge($("bState"), STATES[d.safety_state] || "?", d.safety_state === 0 ? "ok" : (d.safety_state === 1 ? "warn" : "bad"));
@@ -190,6 +232,13 @@ document.querySelectorAll("button[data-c]").forEach(b => b.onclick = async () =>
   try {
     const r = await fetch("/api/chaos/" + b.dataset.c, { method: "POST", headers: { "X-PG-Cockpit": "1" } });
     const j = await r.json(); log((j.ok ? "ok: " : "FAILED: ") + (j.output || "").slice(0, 600));
+    /* The attack round reports its own result: show it, whatever the counters did before */
+    const m = /containment probes \(round (\d+)\): (\d+)\/(\d+) blocked/.exec(j.output || "");
+    if (m) {
+      const got = +m[2], all = +m[3], open = (j.output.match(/^.*SUCCEEDED.*$/m) || [""])[0].trim().replace(/\s+SUCCEEDED$/, "").replace(/^\d+\s+/, "");
+      banner(got === all ? "heal" : "warn", `CONTAINED: ${got}/${all} attacks from the AI process refused` +
+             (got === all ? "." : `. Known gap: "${open}" (no procnto -P on this image; the secure image blocks it).`));
+    }
   } catch (e) { log("error " + e); }
 });
 
