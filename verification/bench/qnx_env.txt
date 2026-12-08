@@ -1,0 +1,4 @@
+CPU:X86_64 Release:8.0.0  FreeMem:858MB/1023MB BootTime:Dec 08 12:15:28 UTC 2026
+Processes: 21, Threads: 105
+Processor1: 197294 Core i7/5/3 Stepping 9 2194MHz FPU 
+QNX pulseguard 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64

@@ -1,9 +1,0 @@
-{
-  "os": "Linux 7.0.0-44-generic x86_64",
-  "scheduler": "Linux default SCHED_OTHER (CFS/EEVDF, no PREEMPT_RT)",
-  "cpus": 8,
-  "cycles_per_phase": 10000,
-  "storm_threads": 16,
-  "nominal": {"p50_us": 75.3, "p95_us": 97.8, "p99_us": 121.0, "p999_us": 176.4, "max_us": 3373.1, "over_200us": 7, "over_500us": 3, "over_800us": 3, "missed_1ms": 3},
-  "cpu_storm": {"p50_us": 57.8, "p95_us": 67.6, "p99_us": 2003.4, "p999_us": 9014.4, "max_us": 14370.3, "over_200us": 226, "over_500us": 211, "over_800us": 206, "missed_1ms": 188}
-}

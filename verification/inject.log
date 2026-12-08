@@ -1,0 +1,11 @@
+[fault_inject] SIGKILL -> sensor_rm PID 6639639
+[fault_inject] driver software fault mode=1 armed
+[fault_inject] driver software fault mode=4 armed
+[fault_inject] SIGKILL -> safety_ctrl PID 6639640
+[fault_inject] SIGSTOP -> safety_ctrl PID 6840344
+[fault_inject] containment probes requested from anomaly_sidecar
+[fault_inject] AI CPU storm 3 s triggered
+[fault_inject] physical fault mode=2 severity=0.90 injected into drive
+[fault_inject] physical fault mode=0 severity=0.00 injected into drive
+[fault_inject] physical fault mode=3 severity=0.95 injected into drive
+[fault_inject] physical fault mode=0 severity=0.00 injected into drive

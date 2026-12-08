@@ -1,7 +1,13 @@
-# PulseGuard-RT QNX 8.0 Boot-Time Integration Hook
-# Drop into ~/qnx800/images/pulseguard-qemu/local/snippets/post_start.custom before mkqnximage --build
-# so PulseGuard-RT boots autonomously as a headless safety appliance.
+# PulseGuard-RT boot hook for mkqnximage: copy to
+#   ~/qnx800/images/<image>/local/snippets/post_start.custom
+# before `mkqnximage --build`, so the system starts at boot.
+# With a security policy loaded, the supervisor starts as pg_supervisor_t and
+# spawns each child with its own type.
 if [ -x /data/pulseguard/bin/supervisor ]; then
-    echo "[boot] Starting PulseGuard-RT 1 kHz Safety Supervisor..."
-    /data/pulseguard/bin/supervisor >/tmp/pulseguard_boot.log 2>&1 &
+    echo "---> Starting PulseGuard-RT"
+    if [ -e /proc/boot/secpol.bin ] || [ -e /data/var/secpol/secpol.bin ]; then
+        on -T pg_supervisor_t /data/pulseguard/bin/supervisor > /tmp/pulseguard_boot.log 2>&1 &
+    else
+        /data/pulseguard/bin/supervisor > /tmp/pulseguard_boot.log 2>&1 &
+    fi
 fi

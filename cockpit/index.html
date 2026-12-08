@@ -1,371 +1,230 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>PulseGuard-RT — QNX 8.0 Safety Supervisor Cockpit</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PulseGuard-RT cockpit</title>
 <style>
-  :root {
-    --bg: #080d14; --panel: #101824; --border: #1e2d42;
-    --text: #e6edf3; --muted: #8b9bb0;
-    --green: #22c55e; --amber: #f59e0b; --red: #ef4444; --cyan: #38bdf8; --purple: #a78bfa;
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--bg); color: var(--text); }
-  header { display: flex; justify-content: space-between; align-items: center; padding: 11px 18px; border-bottom: 1px solid var(--border); background: #0d141e; flex-wrap: wrap; gap: 8px; }
-  .title { font-size: 15px; font-weight: 700; letter-spacing: 0.4px; }
-  .sub { font-size: 11px; color: var(--muted); }
-  .badge { padding: 4px 10px; border-radius: 4px; font-size: 11px; font-weight: 700; }
-  .b-ok { background: #14532d; color: #86efac; }
-  .b-warn { background: #78350f; color: #fde68a; }
-  .b-err { background: #7f1d1d; color: #fca5a5; }
-  .b-purp { background: #3b0764; color: #d8b4fe; }
-  .b-off { background: #1e293b; color: #94a3b8; }
-  .grid { display: grid; grid-template-columns: 310px 1fr 355px; gap: 12px; padding: 12px; }
-  .mid { display: grid; grid-template-columns: 1.15fr 1fr 0.85fr; gap: 12px; padding: 0 12px 12px 12px; }
-  .bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 12px 14px 12px; }
-  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
-  h3 { margin: 0 0 8px 0; font-size: 11px; color: var(--cyan); text-transform: uppercase; letter-spacing: 0.8px; }
-  canvas { width: 100%; background: #070b11; border: 1px solid #1a2636; border-radius: 6px; display: block; }
-  .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 8px; }
-  .metric { background: #0b121c; border: 1px solid #1c293a; border-radius: 6px; padding: 7px 8px; }
-  .metric .k { font-size: 10px; color: var(--muted); }
-  .metric .v { font-size: 14px; font-weight: 700; margin-top: 2px; }
-  table { width: 100%; border-collapse: collapse; font-size: 11px; }
-  th, td { text-align: left; padding: 5px 4px; border-bottom: 1px solid #1b2738; }
-  th { color: var(--muted); font-size: 10px; }
-  .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
-  button, a.btn { background: #172231; color: var(--text); border: 1px solid #2a3c54; border-radius: 6px; padding: 7px 9px; font-family: inherit; font-size: 11px; cursor: pointer; font-weight: 600; text-decoration: none; display: inline-block; text-align: center; }
-  button:hover, a.btn:hover { background: #213146; border-color: var(--cyan); }
-  button.danger { border-color: #7f1d1d; color: #fca5a5; }
-  button.danger:hover { background: #450a0a; border-color: var(--red); }
-  button.warn { border-color: #78350f; color: #fde68a; }
-  button.warn:hover { background: #451a03; border-color: var(--amber); }
-  button.purp { border-color: #581c87; color: #d8b4fe; }
-  button.purp:hover { background: #2e1065; border-color: var(--purple); }
-  button.good { border-color: #14532d; color: #86efac; }
-  button.good:hover { background: #052e16; border-color: var(--green); }
-  #logBox { margin-top: 8px; font-size: 11px; color: var(--muted); min-height: 28px; line-height: 1.35; }
-  pre { margin: 0; background: #070b11; border: 1px solid #1a2636; border-radius: 6px; padding: 9px; font-size: 11px; max-height: 195px; overflow: auto; color: #cbd5e1; white-space: pre-wrap; }
-  .chain-card { background: #0b121c; border: 1px solid #1c293a; border-radius: 6px; padding: 8px; margin-bottom: 7px; font-size: 11px; }
-  .chain-hdr { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 5px; }
-  .steps { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
-  .pill { background: #152233; border: 1px solid #263a54; border-radius: 4px; padding: 2px 6px; font-size: 10px; }
-  .pill-ok { border-color: #14532d; color: #86efac; }
-  .pill-err { border-color: #7f1d1d; color: #fca5a5; }
-  .pill-purp { border-color: #581c87; color: #d8b4fe; }
+  :root { --bg:#0a0f16; --panel:#111a26; --line:#1f2d40; --text:#e6edf3; --muted:#8b9bb0;
+          --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444; --info:#38bdf8; --ai:#a78bfa; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace; }
+  header { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;
+           padding:10px 16px; border-bottom:1px solid var(--line); background:#0d1520; }
+  h1 { font-size:15px; margin:0; } .sub { color:var(--muted); font-size:11px; }
+  .badge { padding:3px 9px; border-radius:4px; font-size:11px; font-weight:700; background:#1f2937; color:#cbd5e1; }
+  .ok { background:#14532d; color:#86efac; } .warn { background:#78350f; color:#fde68a; }
+  .bad { background:#7f1d1d; color:#fca5a5; } .ai { background:#3b0764; color:#d8b4fe; }
+  main { display:grid; grid-template-columns:330px 1fr 360px; gap:12px; padding:12px; }
+  .wide { grid-column:1 / -1; display:grid; grid-template-columns:1.2fr 1fr 1fr; gap:12px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px; min-width:0; }
+  h2 { font-size:12px; margin:0 0 8px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .m { background:#0b131d; border:1px solid var(--line); border-radius:4px; padding:6px 8px; }
+  .m .k { color:var(--muted); font-size:10px; } .m .v { font-size:15px; font-weight:700; }
+  canvas { width:100%; display:block; background:#0b131d; border:1px solid var(--line); border-radius:4px; }
+  table { width:100%; border-collapse:collapse; font-size:11px; }
+  td, th { text-align:left; padding:3px 4px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:400; }
+  button { font:inherit; font-size:11px; padding:6px 8px; border-radius:4px; border:1px solid var(--line);
+           background:#16233a; color:var(--text); cursor:pointer; text-align:left; }
+  button:hover { border-color:var(--info); } button.danger { border-color:#7f1d1d; }
+  .buttons { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  pre { white-space:pre-wrap; margin:0; font-size:11px; max-height:260px; overflow:auto; color:#cbd5e1; }
+  .pass { color:var(--ok); } .fail { color:var(--bad); }
+  #log { height:130px; overflow:auto; font-size:11px; background:#0b131d; border:1px solid var(--line); border-radius:4px; padding:6px; }
+  @media (max-width:1100px) { main, .wide { grid-template-columns:1fr; } }
 </style>
 </head>
 <body>
 <header>
-  <div>
-    <div class="title">PULSEGUARD-RT // QNX 8.0 MICROKERNEL SAFETY SUPERVISOR</div>
-    <div class="sub">ISO/TS 15066 Force-Limited Cobotic Joint | 4-Process Memory Isolation | secpol + procmgr_ability</div>
-  </div>
-  <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
-    <span id="connBadge" class="badge b-off">DISCONNECTED</span>
-    <span id="stateBadge" class="badge b-off">STATE: --</span>
-    <span id="secBadge" class="badge b-purp">EPERM BLOCKED: 0</span>
-    <button class="good" onclick="api('/api/system/start')">Start Stack</button>
-    <button onclick="api('/api/system/stop')">Stop</button>
-    <a class="btn" href="/api/report">Export Signed Report</a>
+  <div><h1>PulseGuard-RT</h1><div class="sub">QNX 8.0 safety supervisor for a force-limited robot joint: live telemetry, fault injection, recorded evidence</div></div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap">
+    <span id="bConn" class="badge">NO TELEMETRY</span>
+    <span id="bState" class="badge">STATE --</span>
+    <span id="bDrive" class="badge">DRIVE --</span>
+    <span id="bAi" class="badge ai">AI --</span>
+    <a href="/api/report"><span class="badge">DOWNLOAD SIGNED REPORT</span></a>
   </div>
 </header>
-
-<div class="grid">
-  <div class="panel">
-    <h3>Robotic Joint Plant (±90° / ±15 Nm)</h3>
-    <canvas id="armCanvas" width="286" height="245"></canvas>
-    <div class="metrics">
-      <div class="metric"><div class="k">JOINT ANGLE</div><div class="v" id="mAngle">0.000 rad</div></div>
-      <div class="metric"><div class="k">MEASURED TORQUE</div><div class="v" id="mTorque">0.00 Nm</div></div>
-      <div class="metric"><div class="k">TRAINED MLP SCORE</div><div class="v" id="mAi">0.000</div></div>
-      <div class="metric"><div class="k">LAST RECOVERY</div><div class="v" id="mRecov">0.00 ms</div></div>
+<main>
+  <section>
+    <h2>Joint</h2>
+    <canvas id="arm" width="300" height="230"></canvas>
+    <div class="grid2" style="margin-top:8px">
+      <div class="m"><div class="k">angle / reference</div><div class="v" id="mAng">--</div></div>
+      <div class="m"><div class="k">measured torque</div><div class="v" id="mTau">--</div></div>
+      <div class="m"><div class="k">AI score (advisory)</div><div class="v" id="mAi">--</div></div>
+      <div class="m"><div class="k">last recovery</div><div class="v" id="mRec">--</div></div>
+      <div class="m"><div class="k">loop jitter now / max</div><div class="v" id="mJit">--</div></div>
+      <div class="m"><div class="k">cycle exec now / max</div><div class="v" id="mExec">--</div></div>
+      <div class="m"><div class="k">deadline misses</div><div class="v" id="mMiss">--</div></div>
+      <div class="m"><div class="k">drive watchdog trips</div><div class="v" id="mWdt">--</div></div>
     </div>
-  </div>
-
-  <div class="panel">
-    <h3>Live 1 kHz Telemetry Waveforms (Angle, Torque &amp; AI Residual)</h3>
-    <canvas id="waveCanvas" width="640" height="235"></canvas>
-    <h3 style="margin-top:10px;">Live 1 kHz Loop Jitter Histogram (µs)</h3>
-    <canvas id="jitCanvas" width="640" height="86"></canvas>
-  </div>
-
-  <div class="panel">
-    <h3>4-Process QNX 8.0 Microkernel Matrix</h3>
+  </section>
+  <section>
+    <h2>Last 12 s: angle (blue), reference (grey), torque (amber), AI score (purple)</h2>
+    <canvas id="wave" width="760" height="270"></canvas>
+    <h2 style="margin-top:10px">Controller period jitter histogram (all cycles of this controller)</h2>
+    <canvas id="hist" width="760" height="110"></canvas>
+  </section>
+  <section>
+    <h2>Processes</h2>
     <table>
-      <thead><tr><th>Process</th><th>PID</th><th>Sched</th><th>Privilege Lock</th></tr></thead>
-      <tbody>
-        <tr><td>safety_ctrl</td><td id="pCtrl">--</td><td>60f</td><td>DENY SPAWN/IO</td></tr>
-        <tr><td>sensor_rm</td><td id="pDrv">--</td><td>50f→60f</td><td>DENY SPAWN/IO</td></tr>
-        <tr><td>supervisor</td><td id="pSup">--</td><td>40f</td><td>SPAWN ONLY</td></tr>
-        <tr><td>anomaly_sidecar</td><td id="pAi">--</td><td>15s/5s</td><td>DENY SPAWN/IO</td></tr>
-      </tbody>
+      <tr><th>process</th><th>pid</th><th>uid</th><th>prio</th></tr>
+      <tr><td>supervisor</td><td id="pSup">--</td><td>0</td><td>64 / 71</td></tr>
+      <tr><td>joint_hw (drive)</td><td>--</td><td>610</td><td>80</td></tr>
+      <tr><td>sensor_rm (driver)</td><td id="pDrv">--</td><td>611</td><td>65 &rarr; 69 (PI)</td></tr>
+      <tr><td>safety_ctrl</td><td id="pCtrl">--</td><td>612</td><td>70 / 69 / 20</td></tr>
+      <tr><td>anomaly_sidecar</td><td id="pAi">--</td><td>613</td><td>15&rarr;5 sporadic</td></tr>
     </table>
-    <div class="metrics" style="margin-bottom:10px;">
-      <div class="metric"><div class="k">CYCLE SEQ</div><div class="v" id="mSeq">0</div></div>
-      <div class="metric"><div class="k">DRIVER RESPAWNS</div><div class="v" id="mRespawn">0</div></div>
+    <div class="grid2" style="margin:8px 0">
+      <div class="m"><div class="k">driver restarts</div><div class="v" id="mDrvR">--</div></div>
+      <div class="m"><div class="k">controller restarts</div><div class="v" id="mCtrlR">--</div></div>
+      <div class="m"><div class="k">hang kills</div><div class="v" id="mHang">--</div></div>
+      <div class="m"><div class="k">probes blocked</div><div class="v" id="mProbe">--</div></div>
     </div>
-
-    <h3>One-Click Chaos &amp; Security Attack Console</h3>
-    <div class="btn-grid">
-      <button class="danger" onclick="api('/api/chaos/kill')">1. SIGKILL Driver</button>
-      <button class="danger" onclick="api('/api/chaos/hang')">2. Hang / Deadlock</button>
-      <button class="warn" onclick="api('/api/chaos/storm')">3. 100% AI Storm</button>
-      <button class="warn" onclick="api('/api/chaos/wear')">4. Bearing Wear</button>
-      <button class="warn" onclick="api('/api/chaos/drift')">5. Encoder Drift</button>
-      <button class="purp" onclick="api('/api/chaos/exploit')">6. Rogue AI Exploit</button>
-      <button class="good" style="grid-column:span 2;" onclick="api('/api/chaos/clear')">Clear Active Faults</button>
+    <h2>Inject a fault</h2>
+    <div class="buttons">
+      <button class="danger" data-c="kill">Kill driver (SIGKILL)</button>
+      <button class="danger" data-c="hang">Deadlock driver</button>
+      <button class="danger" data-c="spin">Runaway driver (busy loop)</button>
+      <button class="danger" data-c="kill-ctrl">Kill controller</button>
+      <button class="danger" data-c="freeze-ctrl">Freeze controller (SIGSTOP)</button>
+      <button class="danger" data-c="storm">AI CPU storm 4 s</button>
+      <button data-c="wear">Bearing wear</button>
+      <button data-c="drift">Encoder drift</button>
+      <button class="danger" data-c="exploit">Compromised AI: 16 attacks</button>
+      <button data-c="clear">Clear faults</button>
+      <button data-c="start">Start system</button>
+      <button data-c="stop">Stop system</button>
     </div>
-    <div id="logBox">Ready.</div>
+    <div id="log" style="margin-top:8px">Ready.</div>
+  </section>
+  <div class="wide">
+    <section><h2>Recorded verification (verification/summary.json)</h2><div id="checks">loading</div></section>
+    <section><h2>Kernel-trace causal chains (ms after injection)</h2><div id="chains">loading</div></section>
+    <section><h2>Same benchmark, same VM shape: QNX 8.0 vs Ubuntu</h2><div id="bench">loading</div>
+      <h2 style="margin-top:12px">Anomaly detection, held-out test set</h2><div id="ml">loading</div></section>
   </div>
-</div>
-
-<div class="mid">
-  <div class="panel">
-    <h3>Causal Kernel Trace Timeline (Decoded ClockCycles .kev)</h3>
-    <div id="causalBox">Loading verification/causal_timeline.json...</div>
-  </div>
-  <div class="panel">
-    <h3>Measured 1 kHz Jitter: Ubuntu Linux vs. QNX 8.0 (10,000 Cycles)</h3>
-    <canvas id="benchCanvas" width="440" height="165"></canvas>
-    <div id="benchNote" style="font-size:10px;color:var(--muted);margin-top:6px;"></div>
-  </div>
-  <div class="panel">
-    <h3>Trained C MLP Provenance (Zero-Heap)</h3>
-    <div id="mlBox" style="font-size:11px;line-height:1.55;">Loading verification/ml_metrics.json...</div>
-  </div>
-</div>
-
-<div class="bottom">
-  <div class="panel">
-    <h3>Decoded Kernel Trace (tracelogger + traceprinter)</h3>
-    <pre id="tracePre">Loading...</pre>
-  </div>
-  <div class="panel">
-    <h3>Structured Flight Recorder (slog2info + SHA-256)</h3>
-    <pre id="slogPre">Loading...</pre>
-  </div>
-</div>
-
+</main>
 <script>
 const STATES = ["NORMAL", "DEGRADED_AI", "SAFE_STOP_STO", "RECOVERING"];
-const hist = { ang: [], tgt: [], tau: [], ai: [] };
-const MAX_PTS = 180;
-let prevRespawn = null, flashUntil = 0, prevBlocked = null, secFlashUntil = 0;
+const REASONS = ["", "STARTUP", "DRIVER_CRASH", "DRIVER_HANG", "LIMIT", "ENCODER"];
+const N = 600, H = { ang: [], ref: [], tau: [], ai: [] };
+const $ = id => document.getElementById(id);
+const log = msg => { const l = $("log"); l.textContent = new Date().toLocaleTimeString() + "  " + msg + "\n" + l.textContent; };
+let last = {};
 
-async function api(url) {
-  const lb = document.getElementById("logBox");
-  lb.textContent = "Executing " + url + "...";
-  try {
-    const r = await fetch(url, { method: "POST" });
-    const j = await r.json();
-    lb.textContent = (j.ok ? "OK: " : "ERR: ") + (j.output || "done");
-  } catch (e) {
-    lb.textContent = "ERR: " + e.message;
-  }
-}
-
-function renderCausal(causal) {
-  const box = document.getElementById("causalBox");
-  if (!causal || !causal.causal_chains || !causal.causal_chains.length) {
-    box.textContent = "Run ./scripts/run_verification.sh to populate causal_timeline.json";
-    return;
-  }
-  box.innerHTML = causal.causal_chains.slice(0, 4).map((ch, idx) => {
-    const pills = ch.steps.map(st => {
-      const cls = st.event === "DRIVER_RESPAWN" ? "pill pill-ok" :
-                  (st.event === "EXPLOIT_BLOCKED" ? "pill pill-purp" : "pill pill-err");
-      return `<span class="${cls}">+${st.delta_ms.toFixed(2)}ms ${st.event}</span>`;
-    }).join("<span>→</span>");
-    const badge = ch.kind === "ROGUE_AI_EXPLOIT_BLOCKED"
-      ? `<span style="color:#d8b4fe">4/4 EPERM</span>`
-      : `<span style="color:#86efac">${ch.recovery_ms !== null ? ch.recovery_ms.toFixed(2) + " ms" : "active"}</span>`;
-    return `<div class="chain-card"><div class="chain-hdr"><span>#${idx + 1} ${ch.kind}</span>${badge}</div><div class="steps">${pills}</div></div>`;
-  }).join("");
-}
-
-function renderBench(bl, bq) {
-  const c = document.getElementById("benchCanvas"), ctx = c.getContext("2d");
-  ctx.clearRect(0, 0, c.width, c.height);
-  if (!bl || !bq) {
-    ctx.fillStyle = "#8b9bb0"; ctx.font = "11px monospace";
-    ctx.fillText("Run bench/linux_rt_bench & bench/qnx_rt_bench", 14, 80);
-    return;
-  }
-  const rows = [
-    { label: "Linux Storm p99", val: bl.cpu_storm.p99_us, color: "#ef4444" },
-    { label: "QNX Storm p99",   val: bq.cpu_storm.p99_us, color: "#22c55e" },
-    { label: "Linux Storm Max", val: bl.cpu_storm.max_us, color: "#f87171" },
-    { label: "QNX Storm Max",   val: bq.cpu_storm.max_us, color: "#38bdf8" },
-  ];
-  const maxV = Math.max(100, ...rows.map(r => r.val));
-  rows.forEach((r, i) => {
-    const y = 18 + i * 36;
-    const bw = Math.max(4, (r.val / maxV) * 235);
-    ctx.fillStyle = "#94a3b8"; ctx.font = "11px monospace";
-    ctx.fillText(r.label, 8, y + 14);
-    ctx.fillStyle = r.color;
-    ctx.fillRect(128, y + 2, bw, 16);
-    ctx.fillStyle = "#e6edf3";
-    ctx.fillText(r.val.toFixed(1) + " µs", 134 + bw, y + 14);
-  });
-  document.getElementById("benchNote").textContent =
-    `Missed 1 ms deadlines under 100% AI CPU storm (10,000 cycles): Linux = ${bl.cpu_storm.missed_1ms} vs. QNX 8.0 = ${bq.cpu_storm.missed_1ms}`;
-}
-
-function renderMl(ml) {
-  const box = document.getElementById("mlBox");
-  if (!ml) { box.textContent = "Run python3 ml/train_export.py"; return; }
-  box.innerHTML =
-    `<div><b>Model:</b> 4→6→1 C MLP (tanh/sigmoid, 0 heap)</div>` +
-    `<div><b>Dataset:</b> ${ml.train_cycles_1khz.toLocaleString()} train / ${ml.test_cycles_1khz.toLocaleString()} test cycles</div>` +
-    `<div><b>ROC-AUC:</b> <span style="color:#86efac;font-weight:700">${ml.roc_auc}</span> &nbsp;|&nbsp; <b>FPR:</b> <span style="color:#86efac;font-weight:700">${(ml.false_positive_rate * 100).toFixed(2)}%</span></div>` +
-    `<div><b>Precision / Recall:</b> ${ml.precision} / ${ml.recall}</div>` +
-    `<div><b>Mean Trigger Torque:</b> <span style="color:#fde68a">${ml.mean_trigger_torque_nm} Nm</span> (limit 15.0 Nm)</div>` +
-    `<div><b>Early Warning Lead:</b> <span style="color:#38bdf8">${ml.mean_lead_time_before_12nm_ms} ms</span> before 12 Nm</div>`;
-}
-
-async function loadMeta() {
-  try {
-    const r = await fetch("/api/trace");
-    const j = await r.json();
-    document.getElementById("tracePre").textContent = j.traceprinter;
-    document.getElementById("slogPre").textContent = j.slog2 + "\n--- SHA-256 MANIFEST ---\n" + j.sha256;
-    renderCausal(j.causal);
-    renderBench(j.bench_linux, j.bench_qnx);
-    renderMl(j.ml_metrics);
-  } catch (e) {}
-}
-loadMeta();
+function setBadge(el, text, cls) { el.textContent = text; el.className = "badge " + (cls || ""); }
 
 function drawArm(d) {
-  const c = document.getElementById("armCanvas"), ctx = c.getContext("2d");
-  ctx.clearRect(0, 0, c.width, c.height);
-  const cx = c.width / 2, cy = 185, r = 110;
-  ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 10;
-  ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI, 2 * Math.PI); ctx.stroke();
-  ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(cx - r - 10, cy); ctx.lineTo(cx - r + 10, cy);
-  ctx.moveTo(cx + r - 10, cy); ctx.lineTo(cx + r + 10, cy); ctx.stroke();
-
-  const ta = -Math.PI / 2 + d.target_angle_rad;
-  ctx.strokeStyle = "rgba(56,189,248,0.4)"; ctx.lineWidth = 4; ctx.setLineDash([4, 4]);
-  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ta) * r, cy + Math.sin(ta) * r); ctx.stroke();
-  ctx.setLineDash([]);
-
-  const aa = -Math.PI / 2 + d.angle_rad;
-  const flashing = Date.now() < flashUntil;
-  ctx.strokeStyle = (d.sto_active || flashing) ? "#ef4444" : (d.safety_state === 1 ? "#f59e0b" : "#22c55e");
-  ctx.lineWidth = 8; ctx.lineCap = "round";
-  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(aa) * r, cy + Math.sin(aa) * r); ctx.stroke();
-
-  ctx.fillStyle = (d.sto_active || flashing) ? "#ef4444" : "#38bdf8";
-  ctx.beginPath(); ctx.arc(cx, cy, 11, 0, 2 * Math.PI); ctx.fill();
-  ctx.fillStyle = "#e6edf3"; ctx.font = "11px monospace";
-  ctx.fillText(d.sto_active ? "STO + BRAKE CLAMPED" : (flashing ? "STO CLAMPED -> HEALED" : "ACTUATOR ENABLED"), 10, 18);
-  ctx.fillText("Jit: " + d.loop_jitter_us + " us (max " + d.max_jitter_us + " us)", 10, 234);
+  const c = $("arm"), x = c.getContext("2d"), w = c.width, h = c.height, cx = w / 2, cy = h - 40, L = 140;
+  x.clearRect(0, 0, w, h);
+  x.strokeStyle = "#334155"; x.setLineDash([4, 4]);
+  [-1.5708, 1.5708].forEach(a => { x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + L * Math.sin(a), cy - L * Math.cos(a)); x.stroke(); });
+  x.setLineDash([]);
+  const tgt = d.target_angle_rad || 0, ang = d.angle_rad || 0;
+  x.strokeStyle = "#475569"; x.lineWidth = 2;
+  x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + L * Math.sin(tgt), cy - L * Math.cos(tgt)); x.stroke();
+  x.strokeStyle = d.sto_active ? "#ef4444" : (d.safety_state === 1 ? "#f59e0b" : "#22c55e"); x.lineWidth = 9; x.lineCap = "round";
+  x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + L * Math.sin(ang), cy - L * Math.cos(ang)); x.stroke();
+  x.fillStyle = "#38bdf8"; x.beginPath(); x.arc(cx, cy, 10, 0, 7); x.fill();
+  x.fillStyle = "#cbd5e1"; x.font = "11px monospace";
+  x.fillText(d.sto_active ? "TORQUE OFF + BRAKE (" + (REASONS[d.sto_reason] || "?") + ")" : "TORQUE ON", 8, 16);
+  x.fillText("+/-90 deg limit", 8, h - 8);
 }
 
-function drawWaves() {
-  const c = document.getElementById("waveCanvas"), ctx = c.getContext("2d");
-  const w = c.width, h = c.height;
-  ctx.clearRect(0, 0, w, h);
-  ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
-  const plot = (arr, color, scale, offsetY) => {
-    if (arr.length < 2) return;
-    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath();
-    arr.forEach((v, i) => {
-      const x = (i / (MAX_PTS - 1)) * w, y = offsetY - v * scale;
-      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-    });
-    ctx.stroke();
-  };
-  plot(hist.tgt, "rgba(56,189,248,0.45)", 62, h / 2);
-  plot(hist.ang, "#22c55e", 62, h / 2);
-  plot(hist.tau, "#f59e0b", 6.5, h / 2);
-  plot(hist.ai, "#ef4444", 86, h - 14);
-  ctx.font = "11px monospace";
-  ctx.fillStyle = "#22c55e"; ctx.fillText("Angle (rad)", 10, 16);
-  ctx.fillStyle = "#38bdf8"; ctx.fillText("Target", 105, 16);
-  ctx.fillStyle = "#f59e0b"; ctx.fillText("Torque (Nm, ±15 limit)", 165, 16);
-  ctx.fillStyle = "#ef4444"; ctx.fillText("Trained MLP Score", 340, 16);
+function drawWave() {
+  const c = $("wave"), x = c.getContext("2d"), w = c.width, h = c.height;
+  x.clearRect(0, 0, w, h);
+  x.strokeStyle = "#1f2d40"; x.beginPath(); x.moveTo(0, h / 2); x.lineTo(w, h / 2); x.stroke();
+  const line = (arr, col, scale) => { x.strokeStyle = col; x.lineWidth = 1.6; x.beginPath();
+    arr.forEach((v, i) => { const px = i * w / N, py = h / 2 - v * scale; i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.stroke(); };
+  line(H.ref, "#64748b", 110); line(H.ang, "#38bdf8", 110); line(H.tau, "#f59e0b", 8);
+  x.strokeStyle = "#a78bfa"; x.lineWidth = 1.6; x.beginPath();
+  H.ai.forEach((v, i) => { const px = i * w / N, py = h - 4 - v * (h / 2 - 10); i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.stroke();
 }
 
-function drawJitter(buckets) {
-  const c = document.getElementById("jitCanvas"), ctx = c.getContext("2d");
-  ctx.clearRect(0, 0, c.width, c.height);
-  const labels = ["<50µs", "50-150µs", "150-300µs", "300-600µs", "≥600µs"];
-  const maxV = Math.max(1, ...buckets);
-  const bw = (c.width - 60) / 5;
-  buckets.forEach((v, i) => {
-    const bh = (v / maxV) * 48;
-    const x = 30 + i * bw + 10;
-    ctx.fillStyle = i < 2 ? "#22c55e" : (i < 4 ? "#f59e0b" : "#ef4444");
-    ctx.fillRect(x, 62 - bh, bw - 20, bh);
-    ctx.fillStyle = "#94a3b8"; ctx.font = "11px monospace";
-    ctx.fillText(labels[i], x, 78);
-    ctx.fillStyle = "#e6edf3";
-    ctx.fillText(String(v), x + 4, 58 - bh);
+function drawHist(b) {
+  const c = $("hist"), x = c.getContext("2d"), w = c.width, h = c.height;
+  const labels = ["<10", "<25", "<50", "<100", "<200", "<500", "<1000", ">=1000 us"];
+  x.clearRect(0, 0, w, h);
+  const tot = b.reduce((a, v) => a + v, 0) || 1, bw = w / 8;
+  b.forEach((v, i) => {
+    const frac = v ? Math.max(0.02, Math.log10(1 + v) / Math.log10(1 + tot)) : 0;
+    x.fillStyle = i >= 6 ? "#ef4444" : (i >= 4 ? "#f59e0b" : "#22c55e");
+    x.fillRect(i * bw + 6, h - 22 - frac * (h - 34), bw - 12, frac * (h - 34));
+    x.fillStyle = "#cbd5e1"; x.font = "10px monospace";
+    x.fillText(labels[i], i * bw + 6, h - 8); x.fillText(String(v), i * bw + 6, 12);
   });
 }
 
-const es = new EventSource("/events");
-es.onmessage = (ev) => {
-  const d = JSON.parse(ev.data);
-  const cb = document.getElementById("connBadge");
-  cb.textContent = d.connected ? "QNX 8.0 LIVE (io-sock UDP)" : "DISCONNECTED";
-  cb.className = "badge " + (d.connected ? "b-ok" : "b-off");
-
-  if (prevRespawn !== null && d.respawn_count > prevRespawn) {
-    flashUntil = Date.now() + 1800;
-    document.getElementById("logBox").textContent =
-      "HEALED: STO clamped & sensor_rm respawned (PID " + d.pid_sensor + ") in " + d.last_recovery_ms.toFixed(2) + " ms";
+function onTelemetry(d) {
+  last = d;
+  setBadge($("bConn"), d.connected ? "QNX LIVE " + d.packets + " pkts" : "NO TELEMETRY", d.connected ? "ok" : "");
+  if (!d.connected || d.cycle_seq === undefined) return;
+  setBadge($("bState"), STATES[d.safety_state] || "?", d.safety_state === 0 ? "ok" : (d.safety_state === 1 ? "warn" : "bad"));
+  setBadge($("bDrive"), d.drive_sto ? "DRIVE STO" : "DRIVE ENERGIZED", d.drive_sto ? "bad" : "ok");
+  setBadge($("bAi"), d.ai_fresh ? "AI " + d.ai_anomaly_score.toFixed(2) : (d.ai_storm_active ? "AI STALE (storm)" : "AI STALE"), "ai");
+  $("mAng").textContent = d.angle_rad.toFixed(3) + " / " + d.target_angle_rad.toFixed(3);
+  $("mTau").textContent = d.measured_torque_nm.toFixed(2) + " Nm";
+  $("mAi").textContent = d.ai_anomaly_score.toFixed(3) + (d.ai_fresh ? "" : " stale");
+  $("mRec").textContent = d.last_recovery_ms.toFixed(2) + " ms";
+  $("mJit").textContent = d.loop_jitter_us.toFixed(1) + " / " + d.max_jitter_us.toFixed(1) + " us";
+  $("mExec").textContent = d.exec_us.toFixed(1) + " / " + d.max_exec_us.toFixed(1) + " us";
+  $("mMiss").textContent = d.deadline_misses;
+  $("mWdt").textContent = d.drive_wdt_trips;
+  $("mDrvR").textContent = d.respawn_sensor; $("mCtrlR").textContent = d.respawn_ctrl;
+  $("mHang").textContent = d.hang_kills; $("mProbe").textContent = d.probes_blocked + "/" + d.probes_run;
+  $("pSup").textContent = d.pid_supervisor || "--"; $("pDrv").textContent = d.pid_sensor || "--";
+  $("pCtrl").textContent = d.pid_ctrl || "--"; $("pAi").textContent = d.pid_sidecar || "--";
+  for (const [k, v] of [["ang", d.angle_rad], ["ref", d.target_angle_rad], ["tau", d.measured_torque_nm], ["ai", d.ai_anomaly_score]]) {
+    H[k].push(v); if (H[k].length > N) H[k].shift();
   }
-  prevRespawn = d.respawn_count;
+  drawArm(d); drawWave(); drawHist(d.jit_hist || [0,0,0,0,0,0,0,0]);
+}
 
-  if (prevBlocked !== null && d.exploit_blocked > prevBlocked) {
-    secFlashUntil = Date.now() + 2600;
-    document.getElementById("logBox").textContent =
-      "CONTAINED BY QNX KERNEL: Rogue AI exploit blocked with 4/4 EPERM (spawn/fork/io/lock_esc)";
+document.querySelectorAll("button[data-c]").forEach(b => b.onclick = async () => {
+  log("-> " + b.textContent);
+  try {
+    const r = await fetch("/api/chaos/" + b.dataset.c, { method: "POST", headers: { "X-PG-Cockpit": "1" } });
+    const j = await r.json(); log((j.ok ? "ok: " : "FAILED: ") + (j.output || "").slice(0, 600));
+  } catch (e) { log("error " + e); }
+});
+
+const esc = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+function renderEvidence(e) {
+  const rows = (sum, tag) => (sum && sum.checks || []).map(c =>
+    `<tr><td class="${c.pass ? "pass" : "fail"}">${c.pass ? "PASS" : "FAIL"}</td><td>${esc(c.id)}</td><td>${esc(c.title)}${tag}</td></tr>`).join("");
+  $("checks").innerHTML = e.summary ? `<table>${rows(e.summary, "")}${e.summary_secpol ? rows({checks: e.summary_secpol.checks.filter(c => c.id === "I10")}, " <i>(policy image)</i>") : ""}</table>`
+    : "No verification yet: run scripts/run_verification.sh";
+  const ch = (e.causal && e.causal.chains || []).filter(c => c.inject_to_torque_off_ms !== null || c.probes);
+  $("chains").innerHTML = ch.length ? "<table><tr><th>fault</th><th>torque off</th><th>recovered</th><th>sequence</th></tr>" + ch.map(c =>
+    `<tr><td>${esc(c.scenario)}</td><td>${c.inject_to_torque_off_ms ?? "-"}</td><td>${c.inject_to_recovered_ms ?? "-"}</td><td>${
+      c.probes ? c.probes_blocked + "/" + c.probes.length + " probes refused" :
+      c.steps.filter(s => s.event !== "DEADLINE_MISS").slice(0, 7).map(s => esc(s.event) + " " + s.t_ms).join(" &rarr; ")}</td></tr>`).join("") + "</table>" : "No trace decoded yet.";
+  const b = e.bench && e.bench.configs;
+  if (b) {
+    const names = { qnx_fifo: "QNX SCHED_FIFO 70", linux_fifo: "Ubuntu SCHED_FIFO 70", qnx_default: "QNX default (RR 10)",
+                    linux_default: "Ubuntu default (CFS)", host_default: "bare-metal host, default" };
+    $("bench").innerHTML = "<table><tr><th>run</th><th>storm p99.9 per run</th><th>worst max</th><th>missed per run</th></tr>" +
+      Object.keys(names).filter(k => b[k]).map(k => { const p = b[k].phases.cpu_storm;
+        return `<tr><td>${names[k]}</td><td>${p.p999_us_each.join(", ")} us</td><td>${p.max_us_worst} us</td><td>${p.missed_periods_each.join(", ")}</td></tr>`; }).join("") + "</table>";
+  } else $("bench").textContent = "Run scripts/run_benchmarks.sh";
+  const m = e.ml && e.ml.event_level;
+  if (m) {
+    const names = { mlp_4_6_1: "4-6-1 MLP", threshold_baseline: "plain limits", cusum_baseline: "CUSUM" };
+    $("ml").innerHTML = "<table><tr><th>detector</th><th>wear delay</th><th>drift delay</th><th>false alarms</th></tr>" +
+      Object.keys(names).map(k => { const r = m[k];
+        return `<tr><td>${names[k]}</td><td>${r.wear_delay_ms.median ?? "-"} ms</td><td>${r.drift_delay_ms.median ?? "-"} ms</td><td>${r.false_alarm_episodes.nominal + r.false_alarm_episodes.emi}/${r.negative_episodes.nominal + r.negative_episodes.emi}</td></tr>`; }).join("") +
+      "</table><div class='sub'>medians from fault onset; tuned on training data only</div>";
   }
-  prevBlocked = d.exploit_blocked;
+}
 
-  const sb = document.getElementById("stateBadge");
-  if (Date.now() < flashUntil) {
-    sb.textContent = "STO -> HEALED (" + d.last_recovery_ms.toFixed(2) + " ms)";
-    sb.className = "badge b-err";
-  } else {
-    sb.textContent = "STATE: " + (STATES[d.safety_state] || "UNKNOWN");
-    sb.className = "badge " + (d.safety_state === 0 ? "b-ok" : (d.safety_state === 2 ? "b-err" : "b-warn"));
-  }
-
-  const secB = document.getElementById("secBadge");
-  secB.textContent = (Date.now() < secFlashUntil)
-    ? "CONTAINED: 4/4 EPERM!"
-    : ("EPERM BLOCKED: " + (d.exploit_blocked || 0));
-  secB.className = "badge " + (Date.now() < secFlashUntil ? "b-err" : "b-purp");
-
-  document.getElementById("mAngle").textContent = d.angle_rad.toFixed(3) + " rad";
-  document.getElementById("mTorque").textContent = d.measured_torque_nm.toFixed(2) + " Nm";
-  document.getElementById("mAi").textContent = d.ai_anomaly_score.toFixed(3);
-  document.getElementById("mRecov").textContent = d.last_recovery_ms.toFixed(2) + " ms";
-  document.getElementById("mSeq").textContent = d.cycle_seq;
-  document.getElementById("mRespawn").textContent = d.respawn_count;
-  document.getElementById("pCtrl").textContent = d.pid_ctrl || "--";
-  document.getElementById("pDrv").textContent = d.pid_sensor || "--";
-  document.getElementById("pSup").textContent = d.pid_supervisor || "--";
-  document.getElementById("pAi").textContent = d.pid_sidecar || "--";
-
-  hist.ang.push(d.angle_rad); hist.tgt.push(d.target_angle_rad);
-  hist.tau.push(d.measured_torque_nm); hist.ai.push(d.ai_anomaly_score);
-  for (const k in hist) if (hist[k].length > MAX_PTS) hist[k].shift();
-
-  drawArm(d);
-  drawWaves();
-  drawJitter(d.jitter_buckets || [0,0,0,0,0]);
-};
+fetch("/api/evidence").then(r => r.json()).then(renderEvidence).catch(() => {});
+new EventSource("/events").onmessage = ev => onTelemetry(JSON.parse(ev.data));
 </script>
 </body>
 </html>

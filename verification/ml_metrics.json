@@ -1,19 +1,126 @@
 {
-  "architecture": "4->6->1 static C MLP (tanh hidden, sigmoid output, zero heap)",
-  "train_cycles_1khz": 50000,
-  "test_cycles_1khz": 40000,
-  "advisory_threshold": 0.7,
-  "roc_auc": 1.0,
-  "precision": 0.999,
-  "recall": 0.9929,
-  "false_positive_rate": 0.001,
-  "nominal_mean_score": 0.0057,
-  "mean_trigger_torque_nm": 3.29,
-  "mean_lead_time_before_12nm_ms": 104.0,
-  "confusion_matrix": {
-    "tp": 984,
-    "fp": 1,
-    "tn": 1008,
-    "fn": 7
-  }
+  "model": "4-6-1 MLP, tanh hidden, sigmoid output, static C arrays, zero heap",
+  "data": "build/gen_dataset: same C plant, control law and feature code as the QNX target",
+  "train_episodes": 480,
+  "test_episodes": 240,
+  "episode_seconds": 6,
+  "episode_kinds": [
+    "nominal",
+    "emi (torque-sensor EMI bursts, hard negative)",
+    "wear",
+    "drift"
+  ],
+  "runtime_filter": {
+    "ema_alpha": 0.3,
+    "derate_threshold": 0.7
+  },
+  "label_rule": "positive from 10% into the fault ramp (simulator ground truth, not a feature threshold)",
+  "frame_auc_fault_active_from_onset": 0.9942,
+  "event_level": {
+    "mlp_4_6_1": {
+      "fault_episodes": 120,
+      "detected": 120,
+      "missed": 0,
+      "alarm_before_onset": 0,
+      "false_alarm_episodes": {
+        "nominal": 0,
+        "emi": 0
+      },
+      "negative_episodes": {
+        "nominal": 60,
+        "emi": 60
+      },
+      "negative_hours": 0.2,
+      "wear_delay_ms": {
+        "median": 291.0,
+        "p95": 652.0499999999998
+      },
+      "wear_friction_at_alarm_nm": {
+        "median": 1.19135,
+        "p95": 1.8505349999999994
+      },
+      "drift_delay_ms": {
+        "median": 229.5,
+        "p95": 344.65
+      },
+      "drift_bias_at_alarm_rad": {
+        "median": 0.046005000000000004,
+        "p95": 0.0525225
+      },
+      "train_false_alarm_episodes": 0
+    },
+    "threshold_baseline": {
+      "fault_episodes": 120,
+      "detected": 120,
+      "missed": 0,
+      "alarm_before_onset": 0,
+      "false_alarm_episodes": {
+        "nominal": 0,
+        "emi": 0
+      },
+      "negative_episodes": {
+        "nominal": 60,
+        "emi": 60
+      },
+      "negative_hours": 0.2,
+      "wear_delay_ms": {
+        "median": 470.0,
+        "p95": 919.5999999999997
+      },
+      "wear_friction_at_alarm_nm": {
+        "median": 1.91885,
+        "p95": 2.606354999999998
+      },
+      "drift_delay_ms": {
+        "median": 17.5,
+        "p95": 26.049999999999997
+      },
+      "drift_bias_at_alarm_rad": {
+        "median": 0.003245,
+        "p95": 0.0059394999999999995
+      },
+      "params": {
+        "rms_residual_limit_nm": 1.283,
+        "encoder_discrepancy_limit_rad": 0.0014
+      }
+    },
+    "cusum_baseline": {
+      "fault_episodes": 120,
+      "detected": 120,
+      "missed": 0,
+      "alarm_before_onset": 0,
+      "false_alarm_episodes": {
+        "nominal": 0,
+        "emi": 0
+      },
+      "negative_episodes": {
+        "nominal": 60,
+        "emi": 60
+      },
+      "negative_hours": 0.2,
+      "wear_delay_ms": {
+        "median": 553.0,
+        "p95": 1041.3
+      },
+      "wear_friction_at_alarm_nm": {
+        "median": 2.14245,
+        "p95": 3.920859999999997
+      },
+      "drift_delay_ms": {
+        "median": 17.0,
+        "p95": 25.049999999999997
+      },
+      "drift_bias_at_alarm_rad": {
+        "median": 0.0031650000000000003,
+        "p95": 0.0059394999999999995
+      },
+      "params": {
+        "drift_residual_nm": 1.5,
+        "drift_discrepancy_rad": 0.001,
+        "h_residual": 0.001,
+        "h_discrepancy": 0.0004
+      }
+    }
+  },
+  "reading": "Detection delay counts from physical fault onset. Every detector was tuned on the training split only. Design consequence: encoder drift is caught by a deterministic dual-encoder plausibility limit inside safety_ctrl; the MLP is used for wear."
 }

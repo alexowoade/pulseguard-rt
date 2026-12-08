@@ -1,0 +1,12 @@
+{
+  "os": "Linux 7.0.0-44-generic x86_64",
+  "cpus": 8,
+  "measuring_thread": "SCHED_OTHER (Linux default)0",
+  "wake_mechanism": "clock_nanosleep TIMER_ABSTIME",
+  "storm_threads": 16,
+  "cycles_per_phase": 20000,
+  "phases": {
+    "idle": {"period_jitter_us": {"p50": 3.0, "p99": 989.7, "p999": 2512.2, "max": 3539.5}, "jitter_over_50us": 1488, "jitter_over_100us": 1033, "jitter_over_200us": 754, "jitter_over_500us": 455, "missed_periods": 264},
+    "cpu_storm": {"period_jitter_us": {"p50": 2.1, "p99": 1879.6, "p999": 2908.7, "max": 3897.0}, "jitter_over_50us": 1094, "jitter_over_100us": 986, "jitter_over_200us": 909, "jitter_over_500us": 850, "missed_periods": 603}
+  }
+}

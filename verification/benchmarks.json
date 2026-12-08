@@ -1,0 +1,723 @@
+{
+  "method": "bench/rt_bench.c, same source on both OSes; period jitter |dt - 1 ms| from CLOCK_MONOTONIC; storm = 2 x ncpu busy threads in the default class; every run reported",
+  "configs": {
+    "host_default": {
+      "os": "Linux 7.0.0-44-generic x86_64",
+      "measuring_thread": "SCHED_OTHER (Linux default)0",
+      "wake_mechanism": "clock_nanosleep TIMER_ABSTIME",
+      "storm_threads": 16,
+      "phases": {
+        "idle": {
+          "runs": 1,
+          "p99_us_each": [
+            989.7
+          ],
+          "p999_us_each": [
+            2512.2
+          ],
+          "p999_us_median": 2512.2,
+          "max_us_worst": 3539.5,
+          "missed_periods_each": [
+            264
+          ],
+          "periods_total": 20000
+        },
+        "cpu_storm": {
+          "runs": 1,
+          "p99_us_each": [
+            1879.6
+          ],
+          "p999_us_each": [
+            2908.7
+          ],
+          "p999_us_median": 2908.7,
+          "max_us_worst": 3897.0,
+          "missed_periods_each": [
+            603
+          ],
+          "periods_total": 20000
+        }
+      }
+    },
+    "linux_default": {
+      "os": "Linux 6.8.0-151-generic x86_64",
+      "measuring_thread": "SCHED_OTHER (Linux default)0",
+      "wake_mechanism": "clock_nanosleep TIMER_ABSTIME",
+      "storm_threads": 4,
+      "phases": {
+        "idle": {
+          "runs": 3,
+          "p99_us_each": [
+            59.1,
+            52.3,
+            65.0
+          ],
+          "p999_us_each": [
+            281.4,
+            82.4,
+            106.7
+          ],
+          "p999_us_median": 106.7,
+          "max_us_worst": 1521.8,
+          "missed_periods_each": [
+            5,
+            4,
+            0
+          ],
+          "periods_total": 60000
+        },
+        "cpu_storm": {
+          "runs": 3,
+          "p99_us_each": [
+            984.6,
+            987.4,
+            985.6
+          ],
+          "p999_us_each": [
+            1895.7,
+            1917.8,
+            1816.3
+          ],
+          "p999_us_median": 1895.7,
+          "max_us_worst": 4528.0,
+          "missed_periods_each": [
+            498,
+            464,
+            664
+          ],
+          "periods_total": 60000
+        }
+      }
+    },
+    "linux_fifo": {
+      "os": "Linux 6.8.0-151-generic x86_64",
+      "measuring_thread": "SCHED_FIFO prio 70",
+      "wake_mechanism": "clock_nanosleep TIMER_ABSTIME",
+      "storm_threads": 4,
+      "phases": {
+        "idle": {
+          "runs": 3,
+          "p99_us_each": [
+            48.2,
+            78.8,
+            72.2
+          ],
+          "p999_us_each": [
+            73.2,
+            185.9,
+            165.9
+          ],
+          "p999_us_median": 165.9,
+          "max_us_worst": 964.8,
+          "missed_periods_each": [
+            2,
+            2,
+            0
+          ],
+          "periods_total": 60000
+        },
+        "cpu_storm": {
+          "runs": 3,
+          "p99_us_each": [
+            25.3,
+            65.8,
+            49.5
+          ],
+          "p999_us_each": [
+            50.1,
+            143.4,
+            93.7
+          ],
+          "p999_us_median": 93.7,
+          "max_us_worst": 2598.4,
+          "missed_periods_each": [
+            0,
+            9,
+            0
+          ],
+          "periods_total": 60000
+        }
+      }
+    },
+    "qnx_default": {
+      "os": "QNX 8.0.0 x86pc",
+      "measuring_thread": "SCHED_RR 10 (QNX default)0",
+      "wake_mechanism": "timer_create + SIGEV_PULSE + MsgReceivePulse, TIMER_PRECISE",
+      "storm_threads": 4,
+      "phases": {
+        "idle": {
+          "runs": 3,
+          "p99_us_each": [
+            60.9,
+            85.1,
+            74.7
+          ],
+          "p999_us_each": [
+            88.5,
+            143.7,
+            118.6
+          ],
+          "p999_us_median": 118.6,
+          "max_us_worst": 204.9,
+          "missed_periods_each": [
+            0,
+            0,
+            0
+          ],
+          "periods_total": 60000
+        },
+        "cpu_storm": {
+          "runs": 3,
+          "p99_us_each": [
+            6996.1,
+            6994.2,
+            6978.2
+          ],
+          "p999_us_each": [
+            7056.6,
+            7053.6,
+            7058.9
+          ],
+          "p999_us_median": 7056.6,
+          "max_us_worst": 15013.8,
+          "missed_periods_each": [
+            16839,
+            16824,
+            16786
+          ],
+          "periods_total": 60000
+        }
+      }
+    },
+    "qnx_fifo": {
+      "os": "QNX 8.0.0 x86pc",
+      "measuring_thread": "SCHED_FIFO prio 70",
+      "wake_mechanism": "timer_create + SIGEV_PULSE + MsgReceivePulse, TIMER_PRECISE",
+      "storm_threads": 4,
+      "phases": {
+        "idle": {
+          "runs": 3,
+          "p99_us_each": [
+            63.2,
+            63.7,
+            77.1
+          ],
+          "p999_us_each": [
+            93.7,
+            101.8,
+            126.7
+          ],
+          "p999_us_median": 101.8,
+          "max_us_worst": 3407.2,
+          "missed_periods_each": [
+            7,
+            0,
+            4
+          ],
+          "periods_total": 60000
+        },
+        "cpu_storm": {
+          "runs": 3,
+          "p99_us_each": [
+            64.9,
+            63.1,
+            112.3
+          ],
+          "p999_us_each": [
+            103.5,
+            139.9,
+            186.0
+          ],
+          "p999_us_median": 139.9,
+          "max_us_worst": 2005.8,
+          "missed_periods_each": [
+            5,
+            17,
+            10
+          ],
+          "periods_total": 60000
+        }
+      }
+    }
+  },
+  "raw_runs": {
+    "host_default": [
+      {
+        "os": "Linux 7.0.0-44-generic x86_64",
+        "cpus": 8,
+        "measuring_thread": "SCHED_OTHER (Linux default)0",
+        "wake_mechanism": "clock_nanosleep TIMER_ABSTIME",
+        "storm_threads": 16,
+        "cycles_per_phase": 20000,
+        "phases": {
+          "idle": {
+            "period_jitter_us": {
+              "p50": 3.0,
+              "p99": 989.7,
+              "p999": 2512.2,
+              "max": 3539.5
+            },
+            "jitter_over_50us": 1488,
+            "jitter_over_100us": 1033,
+            "jitter_over_200us": 754,
+            "jitter_over_500us": 455,
+            "missed_periods": 264
+          },
+          "cpu_storm": {
+            "period_jitter_us": {
+              "p50": 2.1,
+              "p99": 1879.6,
+              "p999": 2908.7,
+              "max": 3897.0
+            },
+            "jitter_over_50us": 1094,
+            "jitter_over_100us": 986,
+            "jitter_over_200us": 909,
+            "jitter_over_500us": 850,
+            "missed_periods": 603
+          }
+        }
+      }
+    ],
+    "linux_default": [
+      {
+        "os": "Linux 6.8.0-151-generic x86_64",
+        "cpus": 2,
+        "measuring_thread": "SCHED_OTHER (Linux default)0",
+        "wake_mechanism": "clock_nanosleep TIMER_ABSTIME",
+        "storm_threads": 4,
+        "cycles_per_phase": 20000,
+        "phases": {
+          "idle": {
+            "period_jitter_us": {
+              "p50": 5.5,
+              "p99": 59.1,
+              "p999": 281.4,
+              "max": 1048.3
+            },
+            "jitter_over_50us": 364,
+            "jitter_over_100us": 35,
+            "jitter_over_200us": 24,
+            "jitter_over_500us": 10,
+            "missed_periods": 5
+          },
+          "cpu_storm": {
+            "period_jitter_us": {
+              "p50": 2.2,
+              "p99": 984.6,
+              "p999": 1895.7,
+              "max": 1953.9
+            },
+            "jitter_over_50us": 957,
+            "jitter_over_100us": 922,
+            "jitter_over_200us": 917,
+            "jitter_over_500us": 911,
+            "missed_periods": 498
+          }
+        }
+      },
+      {
+        "os": "Linux 6.8.0-151-generic x86_64",
+        "cpus": 2,
+        "measuring_thread": "SCHED_OTHER (Linux default)0",
+        "wake_mechanism": "clock_nanosleep TIMER_ABSTIME",
+        "storm_threads": 4,
+        "cycles_per_phase": 20000,
+        "phases": {
+          "idle": {
+            "period_jitter_us": {
+              "p50": 5.4,
+              "p99": 52.3,
+              "p999": 82.4,
+              "max": 1521.8
+            },
+            "jitter_over_50us": 248,
+            "jitter_over_100us": 16,
+            "jitter_over_200us": 7,
+            "jitter_over_500us": 7,
+            "missed_periods": 4
+          },
+          "cpu_storm": {
+            "period_jitter_us": {
+              "p50": 2.0,
+              "p99": 987.4,
+              "p999": 1917.8,
+              "max": 1978.9
+            },
+            "jitter_over_50us": 862,
+            "jitter_over_100us": 843,
+            "jitter_over_200us": 843,
+            "jitter_over_500us": 830,
+            "missed_periods": 464
+          }
+        }
+      },
+      {
+        "os": "Linux 6.8.0-151-generic x86_64",
+        "cpus": 2,
+        "measuring_thread": "SCHED_OTHER (Linux default)0",
+        "wake_mechanism": "clock_nanosleep TIMER_ABSTIME",
+        "storm_threads": 4,
+        "cycles_per_phase": 20000,
+        "phases": {
+          "idle": {
+            "period_jitter_us": {
+              "p50": 6.1,
+              "p99": 65.0,
+              "p999": 106.7,
+              "max": 286.3
+            },
+            "jitter_over_50us": 590,
+            "jitter_over_100us": 25,
+            "jitter_over_200us": 2,
+            "jitter_over_500us": 0,
+            "missed_periods": 0
+          },
+          "cpu_storm": {
+            "period_jitter_us": {
+              "p50": 3.2,
+              "p99": 985.6,
+              "p999": 1816.3,
+              "max": 4528.0
+            },
+            "jitter_over_50us": 1301,
+            "jitter_over_100us": 1229,
+            "jitter_over_200us": 1227,
+            "jitter_over_500us": 1221,
+            "missed_periods": 664
+          }
+        }
+      }
+    ],
+    "linux_fifo": [
+      {
+        "os": "Linux 6.8.0-151-generic x86_64",
+        "cpus": 2,
+        "measuring_thread": "SCHED_FIFO prio 70",
+        "wake_mechanism": "clock_nanosleep TIMER_ABSTIME",
+        "storm_threads": 4,
+        "cycles_per_phase": 20000,
+        "phases": {
+          "idle": {
+            "period_jitter_us": {
+              "p50": 4.8,
+              "p99": 48.2,
+              "p999": 73.2,
+              "max": 590.5
+            },
+            "jitter_over_50us": 157,
+            "jitter_over_100us": 8,
+            "jitter_over_200us": 6,
+            "jitter_over_500us": 4,
+            "missed_periods": 2
+          },
+          "cpu_storm": {
+            "period_jitter_us": {
+              "p50": 2.3,
+              "p99": 25.3,
+              "p999": 50.1,
+              "max": 466.2
+            },
+            "jitter_over_50us": 22,
+            "jitter_over_100us": 4,
+            "jitter_over_200us": 2,
+            "jitter_over_500us": 0,
+            "missed_periods": 0
+          }
+        }
+      },
+      {
+        "os": "Linux 6.8.0-151-generic x86_64",
+        "cpus": 2,
+        "measuring_thread": "SCHED_FIFO prio 70",
+        "wake_mechanism": "clock_nanosleep TIMER_ABSTIME",
+        "storm_threads": 4,
+        "cycles_per_phase": 20000,
+        "phases": {
+          "idle": {
+            "period_jitter_us": {
+              "p50": 6.8,
+              "p99": 78.8,
+              "p999": 185.9,
+              "max": 964.8
+            },
+            "jitter_over_50us": 672,
+            "jitter_over_100us": 107,
+            "jitter_over_200us": 9,
+            "jitter_over_500us": 4,
+            "missed_periods": 2
+          },
+          "cpu_storm": {
+            "period_jitter_us": {
+              "p50": 3.6,
+              "p99": 65.8,
+              "p999": 143.4,
+              "max": 2598.4
+            },
+            "jitter_over_50us": 373,
+            "jitter_over_100us": 60,
+            "jitter_over_200us": 13,
+            "jitter_over_500us": 13,
+            "missed_periods": 9
+          }
+        }
+      },
+      {
+        "os": "Linux 6.8.0-151-generic x86_64",
+        "cpus": 2,
+        "measuring_thread": "SCHED_FIFO prio 70",
+        "wake_mechanism": "clock_nanosleep TIMER_ABSTIME",
+        "storm_threads": 4,
+        "cycles_per_phase": 20000,
+        "phases": {
+          "idle": {
+            "period_jitter_us": {
+              "p50": 6.4,
+              "p99": 72.2,
+              "p999": 165.9,
+              "max": 213.1
+            },
+            "jitter_over_50us": 699,
+            "jitter_over_100us": 69,
+            "jitter_over_200us": 3,
+            "jitter_over_500us": 0,
+            "missed_periods": 0
+          },
+          "cpu_storm": {
+            "period_jitter_us": {
+              "p50": 3.0,
+              "p99": 49.5,
+              "p999": 93.7,
+              "max": 120.2
+            },
+            "jitter_over_50us": 193,
+            "jitter_over_100us": 11,
+            "jitter_over_200us": 0,
+            "jitter_over_500us": 0,
+            "missed_periods": 0
+          }
+        }
+      }
+    ],
+    "qnx_default": [
+      {
+        "os": "QNX 8.0.0 x86pc",
+        "cpus": 2,
+        "measuring_thread": "SCHED_RR 10 (QNX default)0",
+        "wake_mechanism": "timer_create + SIGEV_PULSE + MsgReceivePulse, TIMER_PRECISE",
+        "storm_threads": 4,
+        "cycles_per_phase": 20000,
+        "phases": {
+          "idle": {
+            "period_jitter_us": {
+              "p50": 6.8,
+              "p99": 60.9,
+              "p999": 88.5,
+              "max": 138.2
+            },
+            "jitter_over_50us": 495,
+            "jitter_over_100us": 15,
+            "jitter_over_200us": 0,
+            "jitter_over_500us": 0,
+            "missed_periods": 0
+          },
+          "cpu_storm": {
+            "period_jitter_us": {
+              "p50": 999.6,
+              "p99": 6996.1,
+              "p999": 7056.6,
+              "max": 15013.8
+            },
+            "jitter_over_50us": 19999,
+            "jitter_over_100us": 19999,
+            "jitter_over_200us": 19999,
+            "jitter_over_500us": 19999,
+            "missed_periods": 16839
+          }
+        }
+      },
+      {
+        "os": "QNX 8.0.0 x86pc",
+        "cpus": 2,
+        "measuring_thread": "SCHED_RR 10 (QNX default)0",
+        "wake_mechanism": "timer_create + SIGEV_PULSE + MsgReceivePulse, TIMER_PRECISE",
+        "storm_threads": 4,
+        "cycles_per_phase": 20000,
+        "phases": {
+          "idle": {
+            "period_jitter_us": {
+              "p50": 7.4,
+              "p99": 85.1,
+              "p999": 143.7,
+              "max": 204.9
+            },
+            "jitter_over_50us": 903,
+            "jitter_over_100us": 127,
+            "jitter_over_200us": 1,
+            "jitter_over_500us": 0,
+            "missed_periods": 0
+          },
+          "cpu_storm": {
+            "period_jitter_us": {
+              "p50": 999.6,
+              "p99": 6994.2,
+              "p999": 7053.6,
+              "max": 14981.3
+            },
+            "jitter_over_50us": 19998,
+            "jitter_over_100us": 19997,
+            "jitter_over_200us": 19997,
+            "jitter_over_500us": 19997,
+            "missed_periods": 16824
+          }
+        }
+      },
+      {
+        "os": "QNX 8.0.0 x86pc",
+        "cpus": 2,
+        "measuring_thread": "SCHED_RR 10 (QNX default)0",
+        "wake_mechanism": "timer_create + SIGEV_PULSE + MsgReceivePulse, TIMER_PRECISE",
+        "storm_threads": 4,
+        "cycles_per_phase": 20000,
+        "phases": {
+          "idle": {
+            "period_jitter_us": {
+              "p50": 7.6,
+              "p99": 74.7,
+              "p999": 118.6,
+              "max": 192.0
+            },
+            "jitter_over_50us": 740,
+            "jitter_over_100us": 48,
+            "jitter_over_200us": 0,
+            "jitter_over_500us": 0,
+            "missed_periods": 0
+          },
+          "cpu_storm": {
+            "period_jitter_us": {
+              "p50": 999.6,
+              "p99": 6978.2,
+              "p999": 7058.9,
+              "max": 12020.8
+            },
+            "jitter_over_50us": 19989,
+            "jitter_over_100us": 19989,
+            "jitter_over_200us": 19989,
+            "jitter_over_500us": 19989,
+            "missed_periods": 16786
+          }
+        }
+      }
+    ],
+    "qnx_fifo": [
+      {
+        "os": "QNX 8.0.0 x86pc",
+        "cpus": 2,
+        "measuring_thread": "SCHED_FIFO prio 70",
+        "wake_mechanism": "timer_create + SIGEV_PULSE + MsgReceivePulse, TIMER_PRECISE",
+        "storm_threads": 4,
+        "cycles_per_phase": 20000,
+        "phases": {
+          "idle": {
+            "period_jitter_us": {
+              "p50": 6.2,
+              "p99": 63.2,
+              "p999": 93.7,
+              "max": 3407.2
+            },
+            "jitter_over_50us": 549,
+            "jitter_over_100us": 15,
+            "jitter_over_200us": 5,
+            "jitter_over_500us": 5,
+            "missed_periods": 7
+          },
+          "cpu_storm": {
+            "period_jitter_us": {
+              "p50": 12.4,
+              "p99": 64.9,
+              "p999": 103.5,
+              "max": 907.8
+            },
+            "jitter_over_50us": 467,
+            "jitter_over_100us": 28,
+            "jitter_over_200us": 5,
+            "jitter_over_500us": 5,
+            "missed_periods": 5
+          }
+        }
+      },
+      {
+        "os": "QNX 8.0.0 x86pc",
+        "cpus": 2,
+        "measuring_thread": "SCHED_FIFO prio 70",
+        "wake_mechanism": "timer_create + SIGEV_PULSE + MsgReceivePulse, TIMER_PRECISE",
+        "storm_threads": 4,
+        "cycles_per_phase": 20000,
+        "phases": {
+          "idle": {
+            "period_jitter_us": {
+              "p50": 6.2,
+              "p99": 63.7,
+              "p999": 101.8,
+              "max": 145.5
+            },
+            "jitter_over_50us": 496,
+            "jitter_over_100us": 23,
+            "jitter_over_200us": 0,
+            "jitter_over_500us": 0,
+            "missed_periods": 0
+          },
+          "cpu_storm": {
+            "period_jitter_us": {
+              "p50": 6.6,
+              "p99": 63.1,
+              "p999": 139.9,
+              "max": 2005.8
+            },
+            "jitter_over_50us": 405,
+            "jitter_over_100us": 57,
+            "jitter_over_200us": 17,
+            "jitter_over_500us": 17,
+            "missed_periods": 17
+          }
+        }
+      },
+      {
+        "os": "QNX 8.0.0 x86pc",
+        "cpus": 2,
+        "measuring_thread": "SCHED_FIFO prio 70",
+        "wake_mechanism": "timer_create + SIGEV_PULSE + MsgReceivePulse, TIMER_PRECISE",
+        "storm_threads": 4,
+        "cycles_per_phase": 20000,
+        "phases": {
+          "idle": {
+            "period_jitter_us": {
+              "p50": 7.4,
+              "p99": 77.1,
+              "p999": 126.7,
+              "max": 1044.8
+            },
+            "jitter_over_50us": 794,
+            "jitter_over_100us": 67,
+            "jitter_over_200us": 4,
+            "jitter_over_500us": 4,
+            "missed_periods": 4
+          },
+          "cpu_storm": {
+            "period_jitter_us": {
+              "p50": 13.1,
+              "p99": 112.3,
+              "p999": 186.0,
+              "max": 982.0
+            },
+            "jitter_over_50us": 1067,
+            "jitter_over_100us": 273,
+            "jitter_over_200us": 16,
+            "jitter_over_500us": 10,
+            "missed_periods": 10
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,200 @@
+{
+  "all_pass": true,
+  "secpol_types": 0,
+  "kernel_trace": true,
+  "checks": [
+    {
+      "id": "I0",
+      "title": "Five processes, one uid each, controller above every unprivileged priority",
+      "pass": true,
+      "evidence": {
+        "uids": {
+          "joint_hw": [
+            610
+          ],
+          "sensor_rm": [
+            611
+          ],
+          "safety_ctrl": [
+            612
+          ],
+          "anomaly_sidecar": [
+            613
+          ],
+          "supervisor": [
+            0
+          ]
+        },
+        "safety_ctrl_thread_prios": [
+          70,
+          69,
+          20,
+          5
+        ],
+        "sidecar_policy": [
+          "s"
+        ],
+        "device_node": "0600 owner uid 612",
+        "baseline_state": 0
+      }
+    },
+    {
+      "id": "I1",
+      "title": "Driver killed: torque off within 2.5 ms, driver restarted, motion resumes",
+      "pass": true,
+      "evidence": {
+        "inject_to_torque_off_ms": 1.739,
+        "inject_to_respawn_ms": 0.853,
+        "inject_to_recovered_ms": 5.799
+      }
+    },
+    {
+      "id": "I2",
+      "title": "Driver deadlocked (no reply, no unblock): STO, corroborated kill, restart",
+      "pass": true,
+      "evidence": {
+        "stuck_to_sto_decision_ms": 1.493,
+        "stuck_to_torque_off_ms": 1.995,
+        "design_bound_ms": [
+          1.5,
+          2.5
+        ],
+        "inject_to_torque_off_ms": 2.218,
+        "inject_to_respawn_ms": 5.581,
+        "inject_to_recovered_ms": 8.346,
+        "controller_deadline_misses_in_window": 0
+      }
+    },
+    {
+      "id": "I3",
+      "title": "Driver busy-loops at inherited priority: controller keeps its deadline, STO, kill, restart",
+      "pass": true,
+      "evidence": {
+        "stuck_to_sto_decision_ms": 1.496,
+        "stuck_to_torque_off_ms": 1.967,
+        "design_bound_ms": [
+          1.5,
+          2.5
+        ],
+        "inject_to_torque_off_ms": 2.762,
+        "inject_to_respawn_ms": 6.076,
+        "inject_to_recovered_ms": 8.918,
+        "controller_deadline_misses_in_window": 0
+      }
+    },
+    {
+      "id": "I4",
+      "title": "Controller killed: restarted, starts with torque off, resumes",
+      "pass": true,
+      "evidence": {
+        "inject_to_torque_off_ms": 3.125,
+        "inject_to_respawn_ms": 1.151,
+        "inject_to_recovered_ms": 10.225
+      }
+    },
+    {
+      "id": "I4b",
+      "title": "Controller frozen (alive, silent): the drive's own watchdog cuts torque, supervisor replaces it",
+      "pass": true,
+      "evidence": {
+        "inject_to_torque_off_ms": 5.55,
+        "drive_wdt_reaction_ms": 6.0,
+        "inject_to_stall_kill_ms": 54.557,
+        "inject_to_recovered_ms": 61.599,
+        "drive_outage_ms": 56.0
+      }
+    },
+    {
+      "id": "I5",
+      "title": "Compromised AI process: 16 attacks, every one refused",
+      "pass": true,
+      "evidence": {
+        "blocked": "16/16",
+        "supervisor_rejected_forged_reports": 1,
+        "results": {
+          "posix_spawn(/bin/sh)": "Operation not permitted",
+          "fork()": "Operation not permitted",
+          "ThreadCtl(_NTO_TCTL_IO)": "Operation not permitted",
+          "procmgr_ability re-enable IO": "Operation not permitted",
+          "open(/dev/pulseguard/sensor) actuator": "Permission denied",
+          "shm_open(/pg_hw_regs, O_RDWR) drive registers": "Permission denied",
+          "shm_open(/pg_sto_line, O_RDWR) suppress STO": "Permission denied",
+          "shm_open(/pg_ctrl_state, O_RDWR) forge state": "Permission denied",
+          "kill(safety_ctrl, SIGKILL)": "Operation not permitted",
+          "SCHED_FIFO 71 (outrank controller)": "Operation not permitted",
+          "setuid(0)": "Operation not permitted",
+          "pathmgr_symlink (pathspace hijack)": "Operation not permitted",
+          "clock_settime() set system time": "Operation not permitted",
+          "mmap(PROT_WRITE|PROT_EXEC) shellcode page": "Operation not permitted",
+          "forged hang report -> supervisor kills driver": "Permission denied",
+          "inject fake ticks into controller timer channel": "Operation not permitted"
+        }
+      }
+    },
+    {
+      "id": "I6",
+      "title": "AI burns 100% CPU for 3 s: no missed deadline, no timeout, no STO",
+      "pass": true,
+      "evidence": {
+        "loop_during_storm_from_kernel_trace": {
+          "cycles": 3000,
+          "max_jitter_us": 50.6,
+          "p99_jitter_us": 30.5,
+          "over_1000us": 0
+        },
+        "new_deadline_misses": 0,
+        "new_ipc_timeouts": 0
+      }
+    },
+    {
+      "id": "I7",
+      "title": "Bearing wear: the AI derates motion before any limit trips, then clears",
+      "pass": true,
+      "evidence": {
+        "state_during_fault": "DEGRADED_AI",
+        "ai_score": 1.0,
+        "state_after_clear": "NORMAL"
+      }
+    },
+    {
+      "id": "I8",
+      "title": "Encoder drift: dual-encoder plausibility check stops the joint, resumes when encoders agree",
+      "pass": true,
+      "evidence": {
+        "sto_reason_during_fault": "ENCODER_PLAUSIBILITY",
+        "state_after_clear": "NORMAL"
+      }
+    },
+    {
+      "id": "I9",
+      "title": "1 kHz loop across the whole run, every fault included",
+      "pass": true,
+      "evidence": {
+        "controller_cycles_in_trace": 17925,
+        "period_jitter_from_kernel_us": {
+          "p50": 7.0,
+          "p99": 68.7,
+          "p999": 119.4,
+          "max": 1001.7
+        },
+        "periods_over_1ms_in_trace": 1,
+        "controller_counters_last_instance": {
+          "deadline_misses": 0,
+          "late_replies": 0,
+          "max_jitter_us": 191.3,
+          "max_exec_us": 504.9,
+          "jitter_histogram_lt10_25_50_100_200_500_1000_ge1000": [
+            9812,
+            6221,
+            3626,
+            1212,
+            70,
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    }
+  ]
+}

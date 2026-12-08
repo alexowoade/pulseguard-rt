@@ -1,274 +1,204 @@
-# Codelab: Engineering a 1 kHz Self-Healing, Privilege-Isolated Safety Supervisor on QNX 8.0
+# Codelab: A 1 kHz safety loop that survives its own drivers and an untrusted AI, on QNX 8.0
 
-**Target OS:** QNX Neutrino RTOS 8.0 (`x86_64` on QEMU — zero physical hardware required; `ARCH=aarch64le` portable to Raspberry Pi 4/5)  
-**Estimated Time:** 60 minutes  
-**Audience:** Embedded C, Robotics, Automotive, and Medical Systems Engineers  
+**Target:** QNX Neutrino 8.0, x86_64 under QEMU/KVM (no hardware needed)
+**Time:** about 75 minutes
+**You need:** QNX SDP 8.0 (free licence), a Linux host with KVM, Python 3 with numpy, gcc
 **Repository:** `https://github.com/alexowoade/pulseguard-rt`
 
----
+## What you will build and prove
 
-## What You Will Build & Prove
+You will run five QNX processes that control a simulated robot joint, then break them on purpose and watch the kernel trace show what happened:
 
-You will build **PulseGuard-RT**, a deterministic four-process safety supervisor governing an **ISO/TS 15066** force-limited surgical / cobotic robotic joint ($\pm 90^\circ$ wall, $2.50	ext{ rad/s}$ velocity ceiling, $\pm 15.0	ext{ Nm}$ contact torque limit). By the end of Module 8, your QNX 8.0 target will quantitatively prove **7 runtime invariants** backed by a SHA-256-sealed `.kev` kernel trace:
+1. Kill, deadlock and spin the joint driver. Torque goes off within 2.5 ms of the driver going silent, and the driver is replaced without a reboot.
+2. Kill and freeze the safety controller. The simulated drive's own watchdog cuts torque, and the supervisor replaces the controller.
+3. Let an "AI" process burn 100% CPU. The 1 kHz loop misses nothing.
+4. Treat the AI process as compromised. It tries 16 attacks, and all 16 are refused, first by uids and `procmgr_ability()`, then by a security policy enforced in the kernel.
+5. Train the AI on data from the same C model that runs on the target, and compare it honestly with two plain detectors.
 
-1. **Driver `SIGKILL` Crash Recovery:** 1-cycle Safe Torque Off (STO) + mechanical brake clamp on `EBADF`, with automatic user-space respawn in **3–6 ms** and zero OS reboot.
-2. **Deadlocked IPC Unblocking:** `TimerTimeout(800 us)` + `io_unblock` recovers a hung sensor driver in **8–9 ms**.
-3. **100% AI CPU Storm Isolation:** `SCHED_SPORADIC` (`15s -> 5s`) cuts 1 ms missed deadlines by **99.5%** vs. bare-metal Ubuntu Linux (`1` vs. `188` across 10,000 cycles) and reduces p99.9 tail jitter **68×** (`131.5 us` vs. `9,014.4 us`).
-4. **Live Kernel Breakout Containment:** 4/4 rogue syscalls (`posix_spawn`, `fork`, `ThreadCtl(_NTO_TCTL_IO)`, and ability lock escalation) blocked live with `EPERM` via `procmgr_ability()` + compiled `secpol.bin`.
-5. **Pre-Ceiling Physics-Informed AI Advisory:** Zero-heap static 4→6→1 C MLP trained on 50,000 simulated cycles (**ROC-AUC 1.0000**, **0.10% FPR**, **104.0 ms** early warning) catches bearing wear and encoder drift before hitting the 15.0 Nm ceiling.
+Each module ends with a checkpoint command and the output to expect. The numbers you see will differ slightly from these; the shapes should not.
 
----
+## Module 1: The target image
 
-## System Architecture & IPC Topology
-
-```mermaid
-flowchart LR
-    subgraph QNX["QNX Neutrino RTOS 8.0 Microkernel (4 Isolated Address Spaces)"]
-        SUP["supervisor (SCHED_FIFO 40f)<br/>Exclusive PROCMGR_AID_SPAWN"]
-        CTRL["safety_ctrl (SCHED_FIFO 60f)<br/>1 kHz SIGEV_PULSE + TimerTimeout(800 us)<br/>DENY+LOCK: SPAWN, FORK, REBOOT, IO"]
-        DRV["sensor_rm (50f -> 60f via PI)<br/>/dev/pulseguard/sensor<br/>io_read / io_devctl / io_unblock"]
-        AI["anomaly_sidecar (SCHED_SPORADIC 15s->5s)<br/>Static 4-6-1 C MLP (Zero Heap)<br/>DENY+LOCK: SPAWN, FORK, REBOOT, IO"]
-        SHM[("/pulseguard_state<br/>Lock-Free Seqlock SHM")]
-    end
-
-    CTRL <-->|"MsgSendv / MsgReplyv (PI 60f)"| DRV
-    CTRL -->|"Non-blocking PG_PULSE_DRIVER_HUNG"| SUP
-    SUP -.->|"waitpid() + posix_spawn()"| DRV
-    CTRL -->|"1 kHz Seqlock Write"| SHM
-    SHM -->|"50 Hz Non-Blocking Read"| AI
-    AI -->|"Advisory PG_PULSE_AI_ADVISORY"| CTRL
-    CTRL -->|"io-sock UDP 9001 (MSG_DONTWAIT)"| HOST["Host Operator Cockpit (Browser + SSE)"]
-```
-
-### Causal Fault-Recovery Sequence (`SIGKILL` vs. `HANG`)
-
-```mermaid
-sequenceDiagram
-    participant Ctrl as safety_ctrl (60f)
-    participant Drv as sensor_rm (50f->60f)
-    participant Kern as QNX 8.0 Microkernel
-    participant Sup as supervisor (40f)
-
-    Note over Ctrl,Drv: Nominal 1 kHz Cycle
-    Ctrl->>Drv: TimerTimeout(800 us) + MsgSendv(PG_DCMD_STEP_AND_READ)
-    Drv-->>Ctrl: MsgReplyv(angle, vel, measured_torque)
-
-    Note over Drv: Fault Injected: Driver Deadlocks (_RESMGR_NOREPLY)
-    Ctrl->>Drv: TimerTimeout(800 us) + MsgSendv(...)
-    Kern-->>Drv: Deliver io_unblock pulse at +800 us
-    Kern-->>Ctrl: Return ETIMEDOUT
-    Ctrl->>Ctrl: Latch STO + Spring Brake in 1 cycle + TraceEvent(102,103)
-    Ctrl->>Sup: MsgSendPulse(PG_PULSE_DRIVER_HUNG, drv_pid)
-    Sup->>Kern: kill(drv_pid, SIGKILL) -> waitpid()
-    Sup->>Drv: posix_spawn("/data/pulseguard/bin/sensor_rm")
-    Ctrl->>Drv: Re-open /dev/pulseguard/sensor + slew-limited bumpless transfer
-    Note over Ctrl,Drv: Recovered to NORMAL in 8-9 ms (Zero OS Reboot)
-```
-
----
-
-## Module 1: Lean QNX 8.0 QEMU Setup on an 8 GB RAM Laptop
-
-Full SDP installations pull multi-gigabyte BSPs you do not need for x86_64 QEMU work.
-
-### 1.1 Install Minimal Runtime Packages via `-unmanaged` Mode
-
-> **Real-World Gotcha #1 (`-unmanaged` dependencies):** QNX Software Center's `-unmanaged` flag skips automatic dependency resolution, and `.group` meta-packages install zero files on their own. Pass bare package IDs (no `=version` suffix) and always include runtime siblings: `fs.qnx6fs`, `pci.server`, `security.secpol`, `security.secpol.support`, `os_services.libjson`, `os_services.libqh`, `tools.cpp`, and `toybox`.
-
-Core runtime packages required for this lab:
-* **Kernel & filesystem:** `microkernel.core`, `microkernel.support`, `microkernel.slogger2`, `microkernel.libslog2`, `microkernel.tools` (`tracelogger`), `fs.base`, `fs.cam`, `fs.qnx6fs`, `fs.notify`, `fs.utils`, `devb-eide`, `toybox`
-* **PCI, networking (`io-sock`), & SSH:** `pci.server`, `pci.lib`, `pci.lib_hw_common`, `pci.capabilities`, `net.iosock`, `net.devspci`, `net.dhcp`, `net.utils`, `net.openSSH`, `security.pam`, `security.crypto.openssl3`, `security.random`
-* **Security policies:** `security.secpol`, `security.secpol.support` (plus host `secpolcompile`)
-
-### 1.2 Build & Boot the Compact QEMU Target
+Build a small x86_64 QEMU image and boot it.
 
 ```bash
-mkdir -p ~/qnx800/images/pulseguard-qemu && cd ~/qnx800/images/pulseguard-qemu
 source ~/qnx800/qnxsdp-env.sh
-
+mkdir -p ~/qnx800/images/pulseguard-qemu && cd ~/qnx800/images/pulseguard-qemu
 mkqnximage --noprompt --type=qemu --arch=x86_64 --hostname=pulseguard \
-  --data-size=256 --data-inodes=24000 \
-  --ssh-ident="$HOME/.ssh/id_ed25519.pub" --build
+  --data-size=256 --data-inodes=24000 --ssh-ident="$HOME/.ssh/id_ed25519.pub" --build
 ```
 
-> **Real-World Gotcha #2 (Stale `output/` cache):** If you install a missing package later, run `rm -rf output/*` before running `mkqnximage --build`. Otherwise cached `output/build/*.build` files retain unresolved `__LIBSLOG2__` / `__LIBSOCKET__` tokens.
-
-Boot directly from `output/disk-qemu.vmdk` (**never** pass `-kernel ifs.bin` on x86_64):
+Boot it from the disk image, with one flag that matters for every timing number later:
 
 ```bash
-qemu-system-x86_64 --enable-kvm -cpu host -smp 2 -m 1024M -nographic \
+qemu-system-x86_64 --enable-kvm -cpu host -overcommit cpu-pm=on -smp 2 -m 1024M -nographic \
   -drive file=output/disk-qemu.vmdk,format=vmdk,if=ide,id=drv0 \
   -object rng-random,filename=/dev/urandom,id=rng0 -device virtio-rng-pci,rng=rng0 \
-  -netdev user,id=net0,hostfwd=tcp::2222-:22,hostfwd=tcp::8080-:8080 \
-  -device virtio-net-pci,netdev=net0
+  -netdev user,id=net0,hostfwd=tcp::2222-:22 -device virtio-net-pci,netdev=net0
 ```
 
-> **Real-World Gotcha #3 (QEMU SLIRP outbound UDP):** Do **not** add `hostfwd=udp::9001-:9001` when your QNX guest streams outbound UDP to the host (`10.0.2.2:9001`). QEMU SLIRP routes guest-to-host UDP automatically; `hostfwd` occupies port `9001` on the host and blocks your Python receiver.
+> **Gotcha: idle virtual CPUs wake late.** Without `-overcommit cpu-pm=on`, every idle halt of a virtual CPU exits to the host. The wake-up can take milliseconds. In our measurements an idle QNX guest showed 2.7 ms period spikes, and they vanished as soon as the virtual CPUs stayed busy. The flag keeps the halt inside the guest. It also makes each vCPU use a full host core.
 
-**Checkpoint 1 (Verify target identity & tracing tools):**
-```bash
-ssh -p 2222 root@127.0.0.1 "uname -a && pidin info && which tracelogger slog2info"
-```
-*Expected output:* `QNX pulseguard 8.0.0 ... x86pc x86_64`, `2 CPUs`, `/system/bin/tracelogger`, `/proc/boot/slog2info`.
+> **Gotcha: guest-to-host UDP.** Do not add `hostfwd=udp::9001-:9001`. QEMU already routes guest UDP to `10.0.2.2`, and a hostfwd would take port 9001 away from the cockpit on the host.
 
----
-
-## Module 2: Writing a Fault-Injectable QNX 8.0 Resource Manager (`src/sensor_rm.c`)
-
-In QNX, hardware drivers live in isolated user-space processes attached to the pathname namespace via `resmgr_attach()`.
-
-> **Real-World Gotcha #4 (Header ordering):** Always `#include <sys/iofunc.h>` **before** `#include <sys/dispatch.h>`. Reversing them leaves `RESMGR_OCB_T` typed as `void`, breaking `ocb->offset` compilation.
-
-Three handlers make `/dev/pulseguard/sensor` both inspectable and deadlock-safe:
-* **`io_read`:** Formats live joint telemetry as plain text so operators can run `cat /dev/pulseguard/sensor` straight from a QNX shell.
-* **`io_devctl` (`PG_DCMD_STEP_AND_READ`):** Applies motor torque or spring-brake clamping to the 1 kHz rigid-body plant ($J = 0.18	ext{ kg}\cdot	ext{m}^2$, $b = 0.45$, $mgl = 2.20	ext{ Nm}$) and replies with measured angle, velocity, and torque in one synchronous message pass.
-* **`io_unblock`:** When `PG_FAULT_HANG` simulates a deadlocked bus driver by returning `_RESMGR_NOREPLY`, the QNX microkernel delivers an unblock pulse to `io_unblock` as soon as the client's `TimerTimeout` expires:
-
-```c
-static int io_unblock(resmgr_context_t *ctp, io_pulse_t *msg, RESMGR_OCB_T *ocb) {
-    if (g_hung_rcvid == ctp->rcvid) {
-        g_hung_rcvid = 0;
-        MsgError(ctp->rcvid, ETIMEDOUT);
-        return _RESMGR_NOREPLY;
-    }
-    return iofunc_unblock_default(ctp, msg, ocb);
-}
-```
-
----
-
-## Module 3: 1 kHz Hard Real-Time Safety Controller (`src/safety_ctrl.c`)
-
-`safety_ctrl` runs at `SCHED_FIFO` priority `60`, woken every `1.000 ms` by a `CLOCK_MONOTONIC` timer delivering `PG_PULSE_TIMER_TICK` via `SIGEV_PULSE_INIT`.
-
-### Deterministic Sub-Cycle Deadlock Guard (`TimerTimeout`)
-
-Every driver transaction is bounded strictly below the 1,000 µs loop period:
-
-```c
-uint64_t timeout_ns = 800000ULL; /* 800 us < 1000 us cycle budget */
-TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY,
-             NULL, &timeout_ns, NULL);
-long rc = MsgSendv(sensor_fd, siov, 2, riov, 2);
-```
-
-1. **Automatic Priority Inheritance:** While `sensor_rm` processes `MsgSendv`, the microkernel boosts its effective priority from `50f` to `60f` automatically (visible live in `pidin`).
-2. **1-Cycle Fail-Safe & Bumpless Recovery:** Any `EBADF` (`SIGKILL`), `ETIMEDOUT` (`HANG`), or ISO/TS 15066 limit breach latches `sto_active = 1` immediately and logs `TraceEvent(_NTO_TRACE_INSERTSUSEREVENT, PG_TRACE_STO_ENGAGED, ...)`. After respawn, `ref_angle` snaps to the measured joint angle and slews at `0.0012 rad/ms` so re-entry never causes a step-response velocity overshoot.
-3. **Zero-Blocking Output:** Snapshots are written to `/pulseguard_state` via a lock-free seqlock, and 50 Hz telemetry uses `sendto(..., MSG_DONTWAIT, ...)` over `io-sock`.
-
----
-
-## Module 4: Least-Privilege Isolation (`procmgr_ability`, `secpol.bin`, & Live Exploit Test)
-
-Defense-in-depth combines **irreversible runtime ability locking** with a **compiled QNX 8.0 security policy (`security/pulseguard.secpol` → `security/secpol.bin`)**.
-
-### 4.1 Runtime Ability Locking (All Non-Supervisor Processes)
-
-```c
-procmgr_ability(0,
-    PROCMGR_ADN_ROOT    | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_SPAWN,
-    PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_SPAWN,
-    PROCMGR_ADN_ROOT    | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_FORK,
-    PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_FORK,
-    PROCMGR_ADN_ROOT    | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_REBOOT,
-    PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_REBOOT,
-    PROCMGR_ADN_ROOT    | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_IO,
-    PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_IO,
-    PROCMGR_AID_EOL);
-```
-
-### 4.2 Compiling the QNX 8.0 Security Policy (`secpolcompile`)
-
-`security/pulseguard.secpol` defines four explicit security types (`pg_supervisor_t`, `pg_safety_ctrl_t`, `pg_sensor_rm_t`, `pg_sidecar_t`), ensuring `pg_sidecar_t` cannot even connect to `pg_sensor_rm_t`'s IPC channel:
+**Checkpoint 1**
 
 ```bash
-source ~/qnx800/qnxsdp-env.sh
-make secpol   # runs: secpolcompile -o security/secpol.bin security/pulseguard.secpol
+ssh -p 2222 root@127.0.0.1 'uname -a; pidin info | head -3; which tracelogger'
 ```
+Expect `QNX pulseguard 8.0.0 ... x86_64`, two CPUs, and `/system/bin/tracelogger`.
 
-### 4.3 Live 4-Probe Kernel Containment Verification
-
-Triggering `/data/pulseguard/bin/fault_inject exploit` forces `anomaly_sidecar` to attempt `posix_spawn("/bin/sh")`, `fork()`, `ThreadCtl(_NTO_TCTL_IO, 0)`, and a `procmgr_ability(ALLOW | IO)` lock-escalation attempt.
-
-**Checkpoint 2 (Verify 4/4 `EPERM` containment in `slog2info`):**
-```bash
-ssh -p 2222 root@127.0.0.1 "slog2info | grep -E 'procmgr_ability|ROGUE EXPLOIT' | tail -n 8"
-```
-*Expected output:*
-`anomaly_sidecar[...] ROGUE EXPLOIT CONTAINED: 4/4 EPERM (spawn=1 fork=1 io=1 lock_esc=1)`
-
----
-
-## Module 5: Reproducible Physics-Informed ML & `SCHED_SPORADIC` Containment
-
-AI anomaly detection never belongs inside a hard real-time control loop. `ml/train_export.py` simulates **50,000 training** and **40,000 held-out** 1 kHz ISO/TS 15066 cycles across nominal motion, bearing wear, encoder drift, and friction spikes, trains a 4→6→1 `tanh`/`sigmoid` MLP, and emits zero-heap static C arrays into `include/mlp_weights.h`.
+## Module 2: Build, deploy, look around
 
 ```bash
-python3 ml/train_export.py
+git clone https://github.com/alexowoade/pulseguard-rt && cd pulseguard-rt
+make all deploy
+ssh -p 2222 root@127.0.0.1 'nohup /data/pulseguard/bin/supervisor > /tmp/pg.log 2>&1 < /dev/null & sleep 3; cat /tmp/pg.log'
 ```
 
-**Verified Held-Out Metrics (`verification/ml_metrics.json`):**
-* **ROC-AUC:** `1.0000` | **Precision:** `99.9%` | **Recall:** `99.29%` | **False Positive Rate:** `0.10%` (`1 / 1,009`)
-* **Mean Trigger Torque:** `3.29 Nm` (vs. `15.0 Nm` wall) | **Mean Lead Time Before 12 Nm:** `104.0 ms`
+`make all` builds with `-Werror`. `make deploy` copies the binaries to a staging directory and renames them into place. Copying straight over a running executable fails on QNX, and a half-finished deploy is easy to miss.
 
-At runtime, `anomaly_sidecar` executes under `SCHED_SPORADIC` (`prio 15 -> 5`, `15 ms` budget per `100 ms` replenishment) and has advisory-only pulse privileges (`PG_PULSE_AI_ADVISORY`).
+The five processes, and why each one exists:
 
----
+| Process | Role |
+| :--- | :--- |
+| `joint_hw` | Stands in for a servo drive and the joint. It runs the physics on its own 1 kHz clock, so the world keeps moving whether software answers or not. |
+| `sensor_rm` | The driver: a resource manager at `/dev/pulseguard/sensor` that writes commands into the drive's "registers" (shared memory). |
+| `safety_ctrl` | The 1 kHz safety controller. |
+| `anomaly_sidecar` | The AI. Untrusted by design. |
+| `supervisor` | Starts everything in order and restarts what dies. |
 
-## Module 6: Autonomous Self-Healing Supervisor & Boot Integration (`src/supervisor.c`)
-
-`supervisor` is the only process holding `PROCMGR_AID_SPAWN`. It launches all peers via `posix_spawn()`, catches `SIGKILL` exits immediately via `waitpid(-1, &status, 0)`, and runs a dedicated pulse-receiver thread for `PG_PULSE_DRIVER_HUNG` to kill and respawn deadlocked drivers.
-
-> **Real-World Gotcha #5 (POSIX thread signal delivery):** Mask `SIGINT`/`SIGTERM` using `pthread_sigmask(SIG_BLOCK, ...)` **before** creating the pulse-listener thread, then unmask in `main()` with `sigaction(..., sa_flags = 0)`. Otherwise the helper thread absorbs `SIGTERM` and `main()` stays blocked in `waitpid()`.
-
-To boot PulseGuard-RT autonomously on power-up like an embedded medical appliance, drop `scripts/post_start.custom` into your `mkqnximage` project at `local/snippets/post_start.custom` before building (which integrates into `/system/etc/startup/post_startup.sh`).
-
----
-
-## Module 7: Measured Benchmark — Bare-Metal Ubuntu Linux vs. QNX 8.0
-
-Run the identical 10,000-cycle 1 kHz rigid-body loop + 2× CPU oversubscription storm on both OSes:
+**Checkpoint 2**
 
 ```bash
-gcc -O2 bench/linux_rt_bench.c -o bench/linux_rt_bench -lpthread -lm
-./bench/linux_rt_bench | tee verification/bench_linux.json
+ssh -p 2222 root@127.0.0.1 'pidin -F "%a %b %N %p %U %J" | grep -E "joint|sensor|safety|anomaly|supervisor"; ls -l /dev/pulseguard/ /dev/shmem/ | grep -E "sensor|pg_"'
+```
+Expect five uids (0, 610, 611, 612, 613) and the controller's threads at 70f, 69f and 20f. The sidecar shows `15s` (sporadic), and the driver shows `69f`: it inherited the I/O thread's priority. The device node is `crw------- 612 612`, and the drive registers are `rw-rw---- 610 620`.
 
-source ~/qnx800/qnxsdp-env.sh
-qcc -Vgcc_ntox86_64 -O2 -D_QNX_SOURCE bench/qnx_rt_bench.c -o bench/qnx_rt_bench -lm
-scp -P 2222 bench/qnx_rt_bench root@127.0.0.1:/data/pulseguard/bin/
-ssh -p 2222 root@127.0.0.1 "/data/pulseguard/bin/qnx_rt_bench" | tee verification/bench_qnx.json
+## Module 3: The driver as a resource manager (`src/sensor_rm.c`)
+
+Three details are worth reading in the source.
+
+**An extended OCB records who opened the device.** `IOFUNC_OCB_T` is defined before `<sys/iofunc.h>` is included, and the mount structure points at a custom `ocb_calloc`. `io_open()` reads the client's credentials with `iofunc_client_info_ext()` and refuses everyone except the controller's uid and root. Only an OCB opened by uid 612 may send `PG_DCMD_STEP_AND_READ`, so root can open the device to inject faults or run `cat`, but cannot drive the joint.
+
+**Realistic hangs.** A driver that "hangs" by parking the request and then politely answering the kernel's unblock pulse is not hung. `PG_FAULT_HANG` blocks the handler thread on a semaphore, and `PG_FAULT_SPIN` busy-loops in it. In both modes the handler services nothing, unblock pulses included. A 5 s safety net ends both, so a broken experiment cannot wedge the VM.
+
+> **Gotcha: `TimerTimeout` does not save a client from a truly stuck server.** On a channel with `_NTO_CHF_UNBLOCK` (every resource manager channel), a timed-out client stays REPLY-blocked until the server handles the unblock pulse. A stuck server never does. That is why the controller never sends to the driver from its real-time thread (Module 4).
+
+**Privilege drop with priority inheritance intact.** The driver keeps `PROCMGR_AID_PRIORITY` after dropping root. Without it, QNX caps a non-root server's inherited priority at 63, so a controller at 69 would be served at 63, and anything at 64-68 could delay the reply. That is a priority inversion. You can see the fix in Checkpoint 2: the driver shows `69f`.
+
+## Module 4: A loop that never waits on another process (`src/safety_ctrl.c`)
+
+The 1 kHz thread receives timer pulses on a channel created with `_NTO_CHF_FIXED_PRIORITY | _NTO_CHF_PRIVATE`. No other process can connect to it (containment probe 15 tries), and no pulse can change its priority.
+
+Every external interaction has a bounded cost:
+
+- **Driver transactions** run in a separate I/O thread at 69. The loop posts a request, then spins on the completion flag against `ClockCycles()` for at most 500 us. Spinning is deliberate: QNX rounds blocking timeouts up to the 1 ms clock tick, which is too coarse for a 500 us budget.
+- **One late reply is tolerated. Two in a row mean STO.** A single hypervisor stall should not cost a driver restart, and a driver that stops answering is caught 1.5 ms later.
+- **STO goes through an independent line.** The controller owns a shared object, `/pg_sto_line`, read-only to the drive. It writes the STO request and a heartbeat there every cycle, so a hung driver cannot block torque off.
+- **Hang reports run in their own thread.** After 3 ms of a stuck driver, the loop posts a semaphore. A report thread sends a message to the supervisor. It uses a message, not a pulse, because QNX refuses pulses from a non-root process to a root process, and because a message lets the supervisor check the sender's uid.
+- **AI advice arrives as messages** to an advisory thread. That thread checks the sender's uid and range-checks the score. Because the channel does not use fixed priority, the thread runs at the AI's priority while it handles a message, and the AI pays for its own messages out of its sporadic budget.
+- **Logging and UDP telemetry** run in a priority-20 thread that reads a seqlock snapshot. The real-time thread makes no file or network calls.
+
+**Checkpoint 4**
+
+```bash
+ssh -p 2222 root@127.0.0.1 '/data/pulseguard/bin/fault_inject hang; sleep 2; /data/pulseguard/bin/fault_inject status; grep -E "STO|HUNG|RECOVERED" /tmp/pg.log | tail -4'
+```
+Expect `STO ENGAGED reason=DRIVER_HANG`, `DRIVER_HUNG corroborated -> SIGKILL`, a restart, and `RECOVERED ... in about 8 ms`, with `miss=0`.
+
+## Module 5: When the controller itself fails (`src/joint_hw.c`, `src/supervisor.c`)
+
+Run both experiments:
+
+```bash
+ssh -p 2222 root@127.0.0.1 'F=/data/pulseguard/bin/fault_inject; $F kill-ctrl; sleep 2; $F freeze-ctrl; sleep 2; $F status'
 ```
 
-| Metric (10,000 × 1 kHz Cycles Under 100% AI CPU Storm) | Bare-Metal Ubuntu `Linux 7.0.0` (8 CPUs, `SCHED_OTHER`) | QNX 8.0 QEMU/KVM (2 vCPUs, `SCHED_FIFO 60` vs. `SCHED_SPORADIC`) | Advantage |
-| :--- | ---: | ---: | :--- |
-| **p50 Jitter** | `57.8 us` | **`11.1 us`** | **5.2× lower** |
-| **p99 Jitter** | `2,003.4 us` | **`99.5 us`** | **20.1× lower** |
-| **p99.9 Jitter** | `9,014.4 us` | **`131.5 us`** | **68.5× lower** |
-| **Max Jitter** | `14,370.3 us` | **`1,007.3 us`** | **14.3× lower** |
-| **Missed 1 ms Deadlines** | `188` | **`1`** | **99.5% reduction** |
+`kill-ctrl` is the easy case: `waitpid()` returns, and the supervisor restarts the controller within about a millisecond. The new controller starts with STO asserted and re-arms the drive only after it has read the joint.
 
----
+`freeze-ctrl` sends `SIGSTOP`. The process is alive, so `waitpid()` sees nothing. Two layers catch it:
 
-## Module 8: End-to-End 7-Invariant Verification, Kernel Tracing, & Live Cockpit
+1. The drive watches the heartbeat on the STO line. After more than 5 ms of silence it latches STO by itself, as a real servo drive does with its STO input. Only a new `reset_token` from a live controller re-arms it.
+2. The supervisor's stall thread watches the controller's published cycle counter. After 50 ms without progress it kills the controller, and the normal restart path takes over.
 
-> **Real-World Gotcha #6 (`ETXTBSY` on QNX `scp`):** QNX locks active executable binaries against overwriting. Always `slay -f` running binaries before running `make deploy`.
+**Checkpoint 5:** `wdt_trips=1`, `ctrl_respawns=2`, `state=0` (NORMAL), and in the log `CONTROLLER STALLED 5x ms -> SIGKILL`.
+
+## Module 6: Containing a compromised AI process (`src/anomaly_sidecar.c`, `include/pg_common.h`)
+
+`pg_drop_privileges()` does three things in a fixed order:
+
+1. While still root, it allows each ability on the keep list for the non-root domain and locks it, and denies and locks every other ability in both domains. Granting must happen first, because a non-root process can no longer grant itself anything.
+2. It calls `setgroups`, `setgid` and `setuid` to switch to the process's own uid.
+3. It denies and locks `SETUID` and `SETGID`, so there is no way back.
+
+Now run the attacks:
 
 ```bash
-source ~/qnx800/qnxsdp-env.sh
-make clean && make all && make secpol
-ssh -p 2222 root@127.0.0.1 "slay -f supervisor safety_ctrl sensor_rm anomaly_sidecar 2>/dev/null || true"
-make deploy
+ssh -p 2222 root@127.0.0.1 'F=/data/pulseguard/bin/fault_inject; $F exploit; sleep 1; $F probes'
+```
+
+**Checkpoint 6:** `16/16 blocked`. Note which mechanism stopped each attack:
+
+| Probe | Stopped by |
+| :--- | :--- |
+| spawn, fork, I/O privileges, re-enabling an ability, setuid, pathspace, clock, W+X memory | locked `procmgr_ability()` |
+| opening the actuator | the driver's `io_open()` uid check (EACCES) |
+| drive registers, STO line, controller state | file modes on the shared objects (EACCES) |
+| killing the controller | different uid (EPERM) |
+| priority 71 | the unprivileged ceiling of 63 |
+| fake timer ticks | `_NTO_CHF_PRIVATE` |
+| forged hang report | the supervisor's uid check, and `forged_rejected=1` in the status |
+
+> **Gotcha: a shared-memory reader can be crashed by its writer.** A process that can write a shared object can shrink it, and every process mapping the object then takes `SIGBUS` on its next read. That is why the AI talks to the controller with messages, not through a shared object the AI owns.
+
+## Module 7: The same rules, enforced by the kernel (`security/`)
+
+So far a bug in a server's own checks would open a hole. A security policy moves the channel rules into the kernel.
+
+1. **Learn.** Build a second image with `--secpol=develop` and no policy. Run the system once with `on -T pg_supervisor_t`; the supervisor spawns each child with `secpol_posix_spawnattr_settypeid()`. Then save `/dev/secpolgenerate/policy`. Ours is in `security/learned/learned-develop.secpol`.
+2. **Review.** `security/pulseguard.secpol` holds the PulseGuard rules, written against the intended channel graph. It contains no rule that lets `pg_sidecar_t` connect to `pg_sensor_rm_t` or `pg_supervisor_t`.
+3. **Merge and compile.** `make secpol` replaces every learned `pg_*` block with the reviewed rules and compiles the whole policy.
+4. **Enforce.** Rebuild with `--policy=security/pulseguard-image.secpol`, append `type pg_<name>_t restricted` for the five types to `/data/var/secpol/config`, and reboot.
+
+> **Gotcha: a supplied policy must declare every type the image uses.** If you pass only your own types, boot fails with `on: Security type invalid (devb-eide)`. Start from a learned policy of the base system.
+
+> **Gotcha: a spawned child inherits its parent's priority.** Under the policy, `pg_sidecar_t` may not use priorities above 15, and the sidecar failed to start with EPERM because it inherited the supervisor's 64. The supervisor now sets each child's start priority with `posix_spawnattr_setschedparam()`.
+
+**Checkpoint 7:** on the policy image, `fault_inject probes` shows probes 4 and 14 failing with `Operation not permitted` (EPERM from `ConnectAttach`) instead of the servers' EACCES. The kernel refused them before the driver or supervisor ran any code.
+
+## Module 8: Verify, trace, benchmark, train
+
+**Verification with a kernel trace**
+
+```bash
 ./scripts/run_verification.sh
-python3 cockpit/server.py
 ```
 
-* `./scripts/run_verification.sh` captures an 8-second real `.kev` kernel trace via `tracelogger`, decodes exact `ClockCycles()` causal chains via `traceprinter`, asserts all **7 safety & security invariants (`[PASS]`)**, and seals `verification/SHA256SUMS.txt`.
-* Open **`http://127.0.0.1:8088`** to view live 50 Hz `io-sock` kinematics, trigger all 6 Chaos / Rogue Exploit attacks, inspect causal kernel timelines, and export a SHA-256 **Signed Incident Report**.
+The script injects every fault while `tracelogger` records. It decodes the trace with `traceprinter`, groups the events into one causal chain per fault, re-measures the loop from kernel timestamps, checks every invariant, and seals the bundle with SHA-256.
 
-### Porting to Raspberry Pi 4 / 5 (ARM64)
+> **Gotcha: `traceprinter` sometimes prints a user event's data as a string.** When `d0` happens to be printable, the line contains `STR:"..."`, and the string can contain quotes. Anchor your parser on the hex fields. `parse_causal_trace.py` refuses to report anything if a single user event fails to parse.
 
-The `Makefile` is arch-parameterized (`ARCH ?= x86_64`). With the `aarch64le` SDP toolchain installed, compile the exact same C codebase unmodified for a Raspberry Pi 4/5 QNX 8.0 Quick Start Image via:
+**Benchmark, fairly**
+
+`bench/rt_bench.c` compiles for both QNX and Linux, and `scripts/run_benchmarks.sh` runs it in a QNX guest and an Ubuntu guest with the same QEMU flags. In the results, both `SCHED_FIFO` loops hold up under a CPU storm, and the QNX default class does not, because equal priorities round-robin with a 4 ms slice. The point of QNX here is not raw single-thread latency. It is everything in Modules 3 to 7.
+
+**Train and evaluate the AI**
 
 ```bash
-make clean && make ARCH=aarch64le all
+make ml
 ```
+
+`ml/gen_dataset.c` includes the same `pg_joint_model.h`, `pg_control_law.h` and `pg_features.h` as the target, so training data and runtime data come from one model. Labels come from simulator ground truth. The test set includes EMI bursts on the torque sensor as hard negatives, and two plain detectors are tuned on training data for comparison. In our run the MLP caught bearing wear earlier than a plain limit, but a plain encoder-discrepancy limit caught drift far sooner than the MLP. So drift detection now lives in the controller as a deterministic check, and the AI keeps the job it is better at.
+
+**Cockpit**
+
+```bash
+python3 cockpit/server.py      # http://127.0.0.1:8088
+```
+
+The cockpit shows live telemetry and the jitter histogram, has buttons for every fault, shows the recorded evidence, and exports a SHA-256-stamped report.
+
+## Porting to a board
+
+Everything is POSIX plus QNX APIs that are the same on aarch64. Build with `make ARCH=aarch64le`. Replace `joint_hw` with a real drive interface: map its registers with `mmap_device_memory()` in the driver, and wire the STO line to a GPIO or the drive's STO input. Measure again on the board before you rely on any number from this codelab.

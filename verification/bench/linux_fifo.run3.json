@@ -1,0 +1,12 @@
+{
+  "os": "Linux 6.8.0-151-generic x86_64",
+  "cpus": 2,
+  "measuring_thread": "SCHED_FIFO prio 70",
+  "wake_mechanism": "clock_nanosleep TIMER_ABSTIME",
+  "storm_threads": 4,
+  "cycles_per_phase": 20000,
+  "phases": {
+    "idle": {"period_jitter_us": {"p50": 6.4, "p99": 72.2, "p999": 165.9, "max": 213.1}, "jitter_over_50us": 699, "jitter_over_100us": 69, "jitter_over_200us": 3, "jitter_over_500us": 0, "missed_periods": 0},
+    "cpu_storm": {"period_jitter_us": {"p50": 3.0, "p99": 49.5, "p999": 93.7, "max": 120.2}, "jitter_over_50us": 193, "jitter_over_100us": 11, "jitter_over_200us": 0, "jitter_over_500us": 0, "missed_periods": 0}
+  }
+}

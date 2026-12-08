@@ -1,353 +1,251 @@
-#include "pulseguard_proto.h"
-
-#include <errno.h>
-#include <math.h>
-#include <sched.h>
-#include <signal.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <time.h>
-#include <unistd.h>
-
+/*
+ * sensor_rm — resource manager for /dev/pulseguard/sensor (the joint driver).
+ *
+ * Talks to the simulated drive through its registers (/pg_hw_regs), the way
+ * a real driver talks to MMIO. Only safety_ctrl may command the actuator:
+ *   - the device node is 0600 owned by the controller's uid
+ *   - io_open() checks the client's credentials and refuses everyone else
+ *     (root is allowed to open it for fault injection and `cat`, but only
+ *     the controller's open can issue PG_DCMD_STEP_AND_READ)
+ *
+ * Fault modes for testing the controller's isolation:
+ *   PG_FAULT_HANG  the handler blocks without replying (deadlock). It does
+ *                  not service io_unblock either, so the client's
+ *                  TimerTimeout alone cannot free it.
+ *   PG_FAULT_SPIN  the handler busy-loops at the client's inherited
+ *                  priority (runaway driver).
+ * Both are bounded by a 5 s safety net so a broken test can't wedge the VM.
+ */
+struct pg_ocb;
+#define IOFUNC_OCB_T struct pg_ocb
 #include <sys/iofunc.h>
 #include <sys/dispatch.h>
-#include <sys/neutrino.h>
-#include <sys/procmgr.h>
 #include <sys/resmgr.h>
-#include <sys/slog2.h>
+
+#include "pg_common.h"
+
+#include <sched.h>
+#include <semaphore.h>
+#include <signal.h>
+#include <sys/neutrino.h>
 #include <sys/trace.h>
 
-#define MAX_BLOCKED_CLIENTS 8
+typedef struct pg_ocb {
+    iofunc_ocb_t hdr;
+    int is_ctrl;
+    int is_root;
+} pg_ocb_t;
 
-typedef struct {
-    double   angle_rad;
-    double   vel_rad_s;
-    double   measured_torque_nm;
-    double   model_torque_nm;
-    uint32_t sto_active;
-    uint32_t fault_mode;
-    float    fault_severity;
-    uint64_t step_count;
-    uint64_t fault_ticks;
-} joint_plant_t;
+static pg_hw_regs_t *g_regs;
+static slog2_buffer_t g_slog;
+static volatile uint32_t g_fault_mode = PG_FAULT_NONE;
+static int g_open_is_ctrl, g_open_is_root;
+static uint32_t g_denied_opens;
+static uint64_t g_steps;
+static sem_t g_never;
 
-static joint_plant_t g_plant = {0};
-static rcvid_t g_blocked_rcvids[MAX_BLOCKED_CLIENTS] = {0};
-static slog2_buffer_t g_slog = NULL;
-static volatile sig_atomic_t g_running = 1;
-
-static void on_signal(int sig) {
-    (void)sig;
-    g_running = 0;
+static IOFUNC_OCB_T *pg_ocb_calloc(resmgr_context_t *ctp, IOFUNC_ATTR_T *attr) {
+    (void)ctp; (void)attr;
+    pg_ocb_t *o = calloc(1, sizeof(*o));
+    if (o) { o->is_ctrl = g_open_is_ctrl; o->is_root = g_open_is_root; }
+    return o;
 }
+static void pg_ocb_free(IOFUNC_OCB_T *o) { free(o); }
 
-static uint64_t now_mono_ns(void) {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
-}
-
-static void init_slog2(void) {
-    slog2_buffer_set_config_t cfg;
-    memset(&cfg, 0, sizeof(cfg));
-    cfg.buffer_set_name = "pg_sensor_rm";
-    cfg.num_buffers = 1;
-    cfg.verbosity_level = SLOG2_INFO;
-    cfg.buffer_config[0].buffer_name = "main";
-    cfg.buffer_config[0].num_pages = 2;
-    if (slog2_register(&cfg, &g_slog, 0) == -1) {
-        g_slog = NULL;
+static int io_open(resmgr_context_t *ctp, io_open_t *msg, RESMGR_HANDLE_T *handle, void *extra) {
+    struct _client_info *info = NULL;
+    if (iofunc_client_info_ext(ctp, 0, &info, IOFUNC_CLIENTINFO_GETGROUPS) != EOK || !info) {
+        return EPERM;
     }
+    uid_t euid = info->cred.euid;
+    pid_t pid = info->pid;
+    iofunc_client_info_ext_free(&info);
+
+    g_open_is_ctrl = (euid == PG_UID_CTRL);
+    g_open_is_root = (euid == 0);
+    if (!g_open_is_ctrl && !g_open_is_root) {
+        g_denied_opens++;
+        slog2f(g_slog, 0, SLOG2_WARNING,
+               "sensor_rm[%d] REFUSED open from pid %d uid %d (only safety_ctrl may command the joint)",
+               (int)getpid(), (int)pid, (int)euid);
+        return EACCES;
+    }
+    return iofunc_open_default(ctp, msg, handle, extra);
 }
 
-static void park_blocked_rcvid(rcvid_t rcvid) {
-    for (int i = 0; i < MAX_BLOCKED_CLIENTS; i++) {
-        if (g_blocked_rcvids[i] == 0) {
-            g_blocked_rcvids[i] = rcvid;
-            return;
-        }
-    }
+static void fill_reply(pg_step_io_t *io) {
+    pg_hw_regs_t snap;
+    if (pg_seq_read(&g_regs->seq, &snap, g_regs, sizeof(snap)) != 0) snap = *g_regs;
+    io->hw_tick              = snap.hw_tick;
+    io->angle_rad            = snap.angle_enc_rad;
+    io->motor_angle_rad      = snap.angle_motor_rad;
+    io->vel_rad_s            = snap.vel_rad_s;
+    io->measured_torque_nm   = snap.motor_torque_nm;
+    io->model_torque_nm      = snap.model_torque_nm;
+    io->drive_sto            = snap.sto_engaged;
+    io->drive_wdt_latched    = snap.wdt_latched;
+    io->drive_wdt_trips      = snap.wdt_trips;
+    io->active_fault         = (g_fault_mode != PG_FAULT_NONE) ? g_fault_mode : snap.fault_mode;
+    io->driver_pid           = (uint32_t)getpid();
+    io->last_wdt_reaction_ms = snap.last_wdt_reaction_ms;
+    io->last_ctrl_outage_ms  = snap.last_ctrl_outage_ms;
 }
 
-static void release_all_blocked(int err_code) {
-    for (int i = 0; i < MAX_BLOCKED_CLIENTS; i++) {
-        if (g_blocked_rcvids[i] != 0) {
-            MsgError(g_blocked_rcvids[i], err_code);
-            g_blocked_rcvids[i] = 0;
-        }
-    }
-}
-
-/* 1 kHz rigid-body surgical/cobotic joint dynamics (ISO/TS 15066) */
-static void plant_step(const pg_step_io_t *in, pg_step_io_t *out) {
-    const double dt = PG_DT_SEC;
-    double cmd_tau = in->sto_active ? 0.0 : in->cmd_torque_nm;
-    double grav_tau = PG_JOINT_GRAV_NM * sin(g_plant.angle_rad);
-    double damp_tau = PG_JOINT_DAMPING * g_plant.vel_rad_s;
-
-    /* Progressive physical fault injection */
-    double extra_friction_tau = 0.0;
-    double encoder_bias_rad = 0.0;
-    if (g_plant.fault_mode == PG_FAULT_BEARING_WEAR) {
-        g_plant.fault_ticks++;
-        double ramp = (double)g_plant.fault_ticks / 1500.0;
-        if (ramp > 1.0) ramp = 1.0;
-        double sev = (g_plant.fault_severity > 0.0f) ? (double)g_plant.fault_severity : 1.0;
-        double dir = (g_plant.vel_rad_s >= 0.0) ? 1.0 : -1.0;
-        extra_friction_tau = dir * (2.5 + 7.5 * ramp * sev);
-    } else if (g_plant.fault_mode == PG_FAULT_ENCODER_DRIFT) {
-        g_plant.fault_ticks++;
-        double ramp = (double)g_plant.fault_ticks / 1200.0;
-        if (ramp > 1.0) ramp = 1.0;
-        double sev = (g_plant.fault_severity > 0.0f) ? (double)g_plant.fault_severity : 1.0;
-        encoder_bias_rad = 0.35 * ramp * sev;
-        /* PMSM FOC commutation angle error creates measurable torque-model residual */
-        extra_friction_tau = 4.8 * ramp * sev;
-    }
-
-    double net_tau;
-    if (in->sto_active) {
-        /* Fail-safe spring brake clamp drives angular velocity to zero */
-        double brake = 0.0;
-        if (fabs(g_plant.vel_rad_s) > 1e-4) {
-            brake = (g_plant.vel_rad_s > 0.0 ? -PG_BRAKE_TORQUE_NM : PG_BRAKE_TORQUE_NM);
-        }
-        net_tau = brake - damp_tau - grav_tau;
-        double next_vel = g_plant.vel_rad_s + (net_tau / PG_JOINT_INERTIA) * dt;
-        if ((g_plant.vel_rad_s > 0.0 && next_vel < 0.0) ||
-            (g_plant.vel_rad_s < 0.0 && next_vel > 0.0)) {
-            next_vel = 0.0;
-        }
-        g_plant.vel_rad_s = next_vel;
+static void simulate_stuck_handler(uint32_t mode) {
+    TraceEvent(_NTO_TRACE_INSERTSUSEREVENT, PG_TRACE_DRIVER_STUCK, mode, (unsigned)getpid());
+    slog2f(g_slog, 0, SLOG2_CRITICAL, "sensor_rm[%d] handler %s (no reply, unblock not serviced)",
+           (int)getpid(), mode == PG_FAULT_SPIN ? "SPINNING" : "DEADLOCKED");
+    uint64_t end = pg_now_ns() + 5000000000ULL;
+    if (mode == PG_FAULT_SPIN) {
+        volatile double x = 1.0;
+        while (pg_now_ns() < end) { for (int i = 0; i < 10000; i++) x = x * 1.0000001 + 1e-9; }
     } else {
-        net_tau = cmd_tau - damp_tau - grav_tau - extra_friction_tau;
-        double accel = net_tau / PG_JOINT_INERTIA;
-        g_plant.vel_rad_s += accel * dt;
+        struct timespec ts = { (time_t)(end / 1000000000ULL), (long)(end % 1000000000ULL) };
+        (void)sem_timedwait_monotonic(&g_never, &ts);
     }
-
-    g_plant.angle_rad += g_plant.vel_rad_s * dt;
-
-    /* Mechanical end-stops at +-1.75 rad */
-    if (g_plant.angle_rad > 1.75) {
-        g_plant.angle_rad = 1.75;
-        g_plant.vel_rad_s = 0.0;
-    } else if (g_plant.angle_rad < -1.75) {
-        g_plant.angle_rad = -1.75;
-        g_plant.vel_rad_s = 0.0;
-    }
-
-    /* Nominal vs. measured torque (residuals expose bearing wear before 15 Nm) */
-    g_plant.model_torque_nm = cmd_tau;
-    g_plant.measured_torque_nm = in->sto_active ? 0.0 : (cmd_tau + extra_friction_tau);
-    g_plant.sto_active = in->sto_active;
-    g_plant.step_count++;
-
-    *out = *in;
-    out->timestamp_ns       = now_mono_ns();
-    out->angle_rad          = g_plant.angle_rad + encoder_bias_rad;
-    out->vel_rad_s          = g_plant.vel_rad_s;
-    out->measured_torque_nm = g_plant.measured_torque_nm;
-    out->model_torque_nm    = g_plant.model_torque_nm;
-    out->active_fault       = g_plant.fault_mode;
-    out->driver_pid         = (uint32_t)getpid();
+    g_fault_mode = PG_FAULT_NONE;  /* safety net expired */
 }
 
-/* Support `cat /dev/pulseguard/sensor` directly from QNX shell */
-static int io_read(resmgr_context_t *ctp, io_read_t *msg, RESMGR_OCB_T *ocb) {
-    int status = iofunc_read_verify(ctp, msg, ocb, NULL);
-    if (status != EOK) {
-        return status;
-    }
-    if ((msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE) {
-        return ENOSYS;
-    }
-
-    char buf[256];
-    int len = snprintf(buf, sizeof(buf),
-        "pid=%d steps=%llu angle=%.4f rad vel=%.4f rad/s tau_meas=%.3f Nm tau_mod=%.3f Nm sto=%u fault=%u\n",
-        (int)getpid(),
-        (unsigned long long)g_plant.step_count,
-        g_plant.angle_rad,
-        g_plant.vel_rad_s,
-        g_plant.measured_torque_nm,
-        g_plant.model_torque_nm,
-        g_plant.sto_active,
-        g_plant.fault_mode);
-
-    if (ocb->offset >= len) {
-        _IO_SET_READ_NBYTES(ctp, 0);
-        return _RESMGR_NPARTS(0);
-    }
-
-    size_t avail = (size_t)(len - ocb->offset);
-    size_t nbytes = (msg->i.nbytes < avail) ? msg->i.nbytes : avail;
-    MsgReply(ctp->rcvid, (long)nbytes, buf + ocb->offset, nbytes);
-    ocb->offset += (off_t)nbytes;
-    return _RESMGR_NOREPLY;
-}
-
-static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, RESMGR_OCB_T *ocb) {
-    int sts = iofunc_devctl_default(ctp, msg, ocb);
-    if (sts != _RESMGR_DEFAULT) {
-        return sts;
-    }
+static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, pg_ocb_t *ocb) {
+    int sts = iofunc_devctl_default(ctp, msg, &ocb->hdr);
+    if (sts != _RESMGR_DEFAULT) return sts;
 
     switch (msg->i.dcmd) {
     case PG_DCMD_STEP_AND_READ: {
-        if (msg->i.nbytes < sizeof(pg_step_io_t)) {
-            return EINVAL;
+        if (!ocb->is_ctrl) return EPERM;
+        if (msg->i.nbytes < sizeof(pg_step_io_t)) return EINVAL;
+        uint32_t fm = g_fault_mode;
+        if (fm == PG_FAULT_HANG || fm == PG_FAULT_SPIN) {
+            simulate_stuck_handler(fm);
+            return EIO;
         }
-        /* Simulated driver hang: withhold reply so safety_ctrl TimerTimeout fires */
-        if (g_plant.fault_mode == PG_FAULT_HANG) {
-            park_blocked_rcvid(ctp->rcvid);
-            return _RESMGR_NOREPLY;
-        }
-
-        pg_step_io_t req;
-        pg_step_io_t resp;
-        memcpy(&req, _DEVCTL_DATA(msg->i), sizeof(req));
-        plant_step(&req, &resp);
-
+        pg_step_io_t io;
+        memcpy(&io, _DEVCTL_DATA(msg->i), sizeof(io));
+        g_regs->cmd_torque_nm = io.cmd_torque_nm;
+        __atomic_thread_fence(__ATOMIC_RELEASE);
+        g_regs->cmd_seq = g_regs->cmd_seq + 1U;
+        fill_reply(&io);
+        g_steps++;
         memset(&msg->o, 0, sizeof(msg->o));
-        msg->o.ret_val = 0;
-        msg->o.nbytes = sizeof(resp);
-        memcpy(_DEVCTL_DATA(msg->o), &resp, sizeof(resp));
-        return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o) + sizeof(resp));
+        msg->o.nbytes = sizeof(io);
+        memcpy(_DEVCTL_DATA(msg->o), &io, sizeof(io));
+        return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o) + sizeof(io));
     }
-
     case PG_DCMD_INJECT_FAULT: {
-        if (msg->i.nbytes < sizeof(pg_fault_cmd_t)) {
-            return EINVAL;
-        }
+        if (!ocb->is_root) return EPERM;
+        if (msg->i.nbytes < sizeof(pg_fault_cmd_t)) return EINVAL;
         pg_fault_cmd_t cmd;
         memcpy(&cmd, _DEVCTL_DATA(msg->i), sizeof(cmd));
-
-        g_plant.fault_mode = cmd.fault_mode;
-        g_plant.fault_severity = cmd.severity;
-        g_plant.fault_ticks = 0;
-
-        if (cmd.fault_mode != PG_FAULT_HANG) {
-            release_all_blocked(ETIMEDOUT);
-        }
-
-        slog2f(g_slog, 0, SLOG2_WARNING,
-               "sensor_rm[%d] fault_mode=%u severity=%.2f",
-               (int)getpid(), cmd.fault_mode, cmd.severity);
-        TraceEvent(_NTO_TRACE_INSERTSUSEREVENT, PG_TRACE_IPC_COMPLETE,
-                   cmd.fault_mode, (unsigned)getpid());
-
+        g_fault_mode = (cmd.fault_mode == PG_FAULT_HANG || cmd.fault_mode == PG_FAULT_SPIN)
+                       ? cmd.fault_mode : PG_FAULT_NONE;
+        slog2f(g_slog, 0, SLOG2_WARNING, "sensor_rm[%d] software fault mode=%u armed",
+               (int)getpid(), g_fault_mode);
         memset(&msg->o, 0, sizeof(msg->o));
-        msg->o.ret_val = 0;
-        msg->o.nbytes = 0;
         return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o));
     }
-
     default:
         return ENOSYS;
     }
 }
 
-/* Kernel invokes io_unblock when safety_ctrl's TimerTimeout expires on a hung reply */
-static int io_unblock(resmgr_context_t *ctp, io_pulse_t *msg, RESMGR_OCB_T *ocb) {
-    for (int i = 0; i < MAX_BLOCKED_CLIENTS; i++) {
-        if (g_blocked_rcvids[i] == ctp->rcvid) {
-            g_blocked_rcvids[i] = 0;
-            slog2f(g_slog, 0, SLOG2_WARNING,
-                   "sensor_rm[%d] io_unblock released timed-out client rcvid=%lld",
-                   (int)getpid(), (long long)ctp->rcvid);
-            TraceEvent(_NTO_TRACE_INSERTSUSEREVENT, PG_TRACE_IPC_TIMEOUT,
-                       (unsigned)getpid(), 1U);
-            /* -1 tells kernel to return ETIMEDOUT / EINTR to the unblocking client */
-            MsgError(ctp->rcvid, ETIMEDOUT);
-            return _RESMGR_NOREPLY;
-        }
+static int io_read(resmgr_context_t *ctp, io_read_t *msg, pg_ocb_t *ocb) {
+    int status = iofunc_read_verify(ctp, msg, &ocb->hdr, NULL);
+    if (status != EOK) return status;
+    if ((msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE) return ENOSYS;
+    pg_step_io_t io;
+    memset(&io, 0, sizeof(io));
+    fill_reply(&io);
+    char buf[320];
+    int len = snprintf(buf, sizeof(buf),
+        "driver_pid=%d uid=%d steps=%llu hw_tick=%llu angle=%.4f motor_angle=%.4f vel=%.4f "
+        "tau_motor=%.3f tau_model=%.3f drive_sto=%u wdt_latched=%u wdt_trips=%u denied_opens=%u\n",
+        (int)getpid(), (int)getuid(), (unsigned long long)g_steps, (unsigned long long)io.hw_tick,
+        io.angle_rad, io.motor_angle_rad, io.vel_rad_s, io.measured_torque_nm, io.model_torque_nm,
+        io.drive_sto, io.drive_wdt_latched, io.drive_wdt_trips, g_denied_opens);
+    if (ocb->hdr.offset >= len) {
+        _IO_SET_READ_NBYTES(ctp, 0);
+        return _RESMGR_NPARTS(0);
     }
-    return iofunc_unblock_default(ctp, msg, ocb);
-}
-
-static void drop_privileges(void) {
-    int rc = procmgr_ability(0,
-        PROCMGR_ADN_ROOT    | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_SPAWN,
-        PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_SPAWN,
-        PROCMGR_ADN_ROOT    | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_FORK,
-        PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_FORK,
-        PROCMGR_ADN_ROOT    | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_REBOOT,
-        PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_REBOOT,
-        PROCMGR_AID_EOL);
-    slog2f(g_slog, 0, SLOG2_INFO,
-           "sensor_rm[%d] procmgr_ability lock rc=%d", (int)getpid(), rc);
+    size_t avail = (size_t)(len - ocb->hdr.offset);
+    size_t n = (msg->i.nbytes < avail) ? msg->i.nbytes : avail;
+    MsgReply(ctp->rcvid, (long)n, buf + ocb->hdr.offset, n);
+    ocb->hdr.offset += (off_t)n;
+    return _RESMGR_NOREPLY;
 }
 
 int main(void) {
-    signal(SIGINT, on_signal);
-    signal(SIGTERM, on_signal);
+    signal(SIGPIPE, SIG_IGN);
+    g_slog = pg_slog_init("pg_sensor_rm");
+    sem_init(&g_never, 0, 0);
 
-    init_slog2();
-
-    /* Run at SCHED_FIFO 50 (inherits prio 60 from safety_ctrl during IPC) */
-    struct sched_param sp;
-    memset(&sp, 0, sizeof(sp));
-    sp.sched_priority = PG_PRIO_SENSOR_RM;
+    struct sched_param sp = { .sched_priority = PG_PRIO_SENSOR_RM };
     sched_setscheduler(0, SCHED_FIFO, &sp);
 
-    dispatch_t *dpp = dispatch_create();
-    if (!dpp) {
-        perror("dispatch_create");
-        return EXIT_FAILURE;
+    for (int i = 0; i < 100 && !g_regs; i++) {
+        g_regs = pg_shm_map(PG_SHM_HW_REGS, sizeof(pg_hw_regs_t), 1);
+        if (!g_regs || g_regs->magic != PG_HW_MAGIC) {
+            if (g_regs) { munmap(g_regs, sizeof(*g_regs)); g_regs = NULL; }
+            usleep(10000);
+        }
     }
+    if (!g_regs) { fprintf(stderr, "[sensor_rm] no drive registers at %s\n", PG_SHM_HW_REGS); return EXIT_FAILURE; }
+
+    dispatch_t *dpp = dispatch_create();
+    if (!dpp) { perror("dispatch_create"); return EXIT_FAILURE; }
 
     resmgr_attr_t rattr;
     memset(&rattr, 0, sizeof(rattr));
     rattr.nparts_max = 2;
     rattr.msg_max_size = 2048;
 
-    resmgr_connect_funcs_t connect_funcs;
-    resmgr_io_funcs_t io_funcs;
-    iofunc_attr_t attr;
+    static resmgr_connect_funcs_t connect_funcs;
+    static resmgr_io_funcs_t io_funcs;
+    static iofunc_attr_t attr;
+    static iofunc_funcs_t ocb_funcs = { _IOFUNC_NFUNCS, pg_ocb_calloc, pg_ocb_free, NULL, NULL, NULL };
+    static iofunc_mount_t mount;
 
-    iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &connect_funcs,
-                     _RESMGR_IO_NFUNCS, &io_funcs);
-    io_funcs.read    = io_read;
-    io_funcs.devctl  = io_devctl;
-    io_funcs.unblock = io_unblock;
+    iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &connect_funcs, _RESMGR_IO_NFUNCS, &io_funcs);
+    connect_funcs.open = io_open;
+    io_funcs.read = io_read;
+    io_funcs.devctl = io_devctl;
 
-    iofunc_attr_init(&attr, S_IFCHR | 0666, 0, 0);
+    memset(&mount, 0, sizeof(mount));
+    mount.funcs = &ocb_funcs;
+    mount.conf = IOFUNC_PC_ACL;
+    iofunc_attr_init(&attr, S_IFCHR | 0600, NULL, NULL);
+    attr.uid = PG_UID_CTRL;
+    attr.gid = PG_GID_CTRL;
+    attr.mount = &mount;
 
     int id = resmgr_attach(dpp, &rattr, PG_SENSOR_PATH, _FTYPE_ANY, 0,
                            &connect_funcs, &io_funcs, &attr);
-    if (id == -1) {
-        perror("resmgr_attach");
-        return EXIT_FAILURE;
-    }
-
-    /* Lock down process abilities after attaching /dev/pulseguard/sensor */
-    drop_privileges();
-
-    slog2f(g_slog, 0, SLOG2_INFO,
-           "sensor_rm[%d] attached %s at SCHED_FIFO prio %d",
-           (int)getpid(), PG_SENSOR_PATH, PG_PRIO_SENSOR_RM);
-    printf("[sensor_rm] PID %d serving %s (SCHED_FIFO prio %d)\n",
-           (int)getpid(), PG_SENSOR_PATH, PG_PRIO_SENSOR_RM);
-    fflush(stdout);
+    if (id == -1) { perror("resmgr_attach"); return EXIT_FAILURE; }
 
     dispatch_context_t *ctp = dispatch_context_alloc(dpp);
-    if (!ctp) {
-        perror("dispatch_context_alloc");
-        return EXIT_FAILURE;
-    }
+    if (!ctp) { perror("dispatch_context_alloc"); return EXIT_FAILURE; }
 
-    while (g_running) {
-        if ((ctp = dispatch_block(ctp)) == NULL) {
+    /* PRIORITY 1..69 is kept so the controller's io thread (69) can still
+     * boost this server through priority inheritance; without it QNX caps a
+     * non-root server's inherited priority at 63. */
+    static const pg_keep_t keep[] = {
+        { PROCMGR_AID_TRACE, 0, 0 },
+        { PROCMGR_AID_PRIORITY, 0, 0 },
+    };
+    int denied = pg_drop_privileges(PG_UID_SENSOR_RM, PG_GID_HWBUS, keep, 2);
+    slog2f(g_slog, 0, SLOG2_INFO, "sensor_rm[%d] serving %s uid=%d prio=%d denied+locked=%d",
+           (int)getpid(), PG_SENSOR_PATH, (int)getuid(), PG_PRIO_SENSOR_RM, denied);
+    printf("[sensor_rm] PID %d uid %d serving %s (0600 owner uid %d, prio %d, %d abilities locked)\n",
+           (int)getpid(), (int)getuid(), PG_SENSOR_PATH, PG_UID_CTRL, PG_PRIO_SENSOR_RM, denied);
+    fflush(stdout);
+
+    for (;;) {
+        dispatch_context_t *c = dispatch_block(ctp);
+        if (!c) {
             if (errno == EINTR) continue;
-            perror("dispatch_block");
             break;
         }
+        ctp = c;
         dispatch_handler(ctp);
     }
-
-    release_all_blocked(ECONNRESET);
-    resmgr_detach(dpp, id, _RESMGR_DETACH_ALL);
-    dispatch_context_free(ctp);
     return EXIT_SUCCESS;
 }

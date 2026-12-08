@@ -1,0 +1,12 @@
+{
+  "os": "QNX 8.0.0 x86pc",
+  "cpus": 2,
+  "measuring_thread": "SCHED_FIFO prio 70",
+  "wake_mechanism": "timer_create + SIGEV_PULSE + MsgReceivePulse, TIMER_PRECISE",
+  "storm_threads": 4,
+  "cycles_per_phase": 20000,
+  "phases": {
+    "idle": {"period_jitter_us": {"p50": 7.4, "p99": 77.1, "p999": 126.7, "max": 1044.8}, "jitter_over_50us": 794, "jitter_over_100us": 67, "jitter_over_200us": 4, "jitter_over_500us": 4, "missed_periods": 4},
+    "cpu_storm": {"period_jitter_us": {"p50": 13.1, "p99": 112.3, "p999": 186.0, "max": 982.0}, "jitter_over_50us": 1067, "jitter_over_100us": 273, "jitter_over_200us": 16, "jitter_over_500us": 10, "missed_periods": 10}
+  }
+}

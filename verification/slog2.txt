@@ -1,0 +1,59 @@
+Dec 08 12:55:10.151          pg_supervisor.6627348                 main*     0  supervisor[6627348] root, 49 abilities denied+locked (REBOOT, IO, MEM_PHYS, ...)
+Dec 08 12:55:10.152          pg_supervisor.6627348                 main      0  supervisor: spawned joint_hw pid 6639638
+Dec 08 12:55:10.155            pg_joint_hw.6639638                 main*     0  joint_hw[6639638] uid=610 prio=80 abilities denied+locked=75
+Dec 08 12:55:10.158          pg_supervisor.6627348                 main      0  supervisor: spawned sensor_rm pid 6639639
+Dec 08 12:55:10.161           pg_sensor_rm.6639639                 main*     0  sensor_rm[6639639] serving /dev/pulseguard/sensor uid=611 prio=65 denied+locked=74
+Dec 08 12:55:10.166          pg_supervisor.6627348                 main      0  supervisor: spawned safety_ctrl pid 6639640
+Dec 08 12:55:10.169         pg_safety_ctrl.6639640                 main*     0  safety_ctrl[6639640] uid=612 1kHz prio 70, 75 abilities denied+locked
+Dec 08 12:55:10.172          pg_supervisor.6627348                 main      0  supervisor: spawned anomaly_sidecar pid 6639641
+Dec 08 12:55:10.175     pg_anomaly_sidecar.6639641                 main*     0  anomaly_sidecar[6639641] uid=613 SCHED_SPORADIC 15ms/100ms, 75 abilities denied+locked
+Dec 08 12:55:14.204          pg_supervisor.6627348                 main      0  supervisor: sensor_rm[6639639] exited status=0x9
+Dec 08 12:55:14.205          pg_supervisor.6627348                 main      0  supervisor: spawned sensor_rm pid 6729751
+Dec 08 12:55:14.206           pg_sensor_rm.6729751                 main*     0  sensor_rm[6729751] serving /dev/pulseguard/sensor uid=611 prio=65 denied+locked=74
+Dec 08 12:55:16.223           pg_sensor_rm.6729751                 main      0  sensor_rm[6729751] software fault mode=1 armed
+Dec 08 12:55:16.224           pg_sensor_rm.6729751                 main      0  sensor_rm[6729751] handler DEADLOCKED (no reply, unblock not serviced)
+Dec 08 12:55:16.228          pg_supervisor.6627348                 main      0  supervisor: corroborated hang of sensor_rm 6729751 -> SIGKILL
+Dec 08 12:55:16.228          pg_supervisor.6627348                 main      0  supervisor: sensor_rm[6729751] exited status=0x9
+Dec 08 12:55:16.229          pg_supervisor.6627348                 main      0  supervisor: spawned sensor_rm pid 6774807
+Dec 08 12:55:16.232           pg_sensor_rm.6774807                 main*     0  sensor_rm[6774807] serving /dev/pulseguard/sensor uid=611 prio=65 denied+locked=74
+Dec 08 12:55:18.242           pg_sensor_rm.6774807                 main      0  sensor_rm[6774807] software fault mode=4 armed
+Dec 08 12:55:18.243           pg_sensor_rm.6774807                 main      0  sensor_rm[6774807] handler SPINNING (no reply, unblock not serviced)
+Dec 08 12:55:18.247          pg_supervisor.6627348                 main      0  supervisor: corroborated hang of sensor_rm 6774807 -> SIGKILL
+Dec 08 12:55:18.247          pg_supervisor.6627348                 main      0  supervisor: sensor_rm[6774807] exited status=0x9
+Dec 08 12:55:18.248          pg_supervisor.6627348                 main      0  supervisor: spawned sensor_rm pid 6811671
+Dec 08 12:55:18.251           pg_sensor_rm.6811671                 main*     0  sensor_rm[6811671] serving /dev/pulseguard/sensor uid=611 prio=65 denied+locked=74
+Dec 08 12:55:20.263          pg_supervisor.6627348                 main      0  supervisor: safety_ctrl[6639640] exited status=0x9
+Dec 08 12:55:20.264          pg_supervisor.6627348                 main      0  supervisor: spawned safety_ctrl pid 6840344
+Dec 08 12:55:20.265         pg_safety_ctrl.6840344                 main*     0  safety_ctrl[6840344] uid=612 1kHz prio 70, 75 abilities denied+locked
+Dec 08 12:55:20.268            pg_joint_hw.6639638                 main      0  joint_hw: controller heartbeat silent 6 ms -> drive STO latched (trip 1)
+Dec 08 12:55:20.273            pg_joint_hw.6639638                 main      0  joint_hw: re-armed by controller pid 6840344 after 5 ms in STO
+Dec 08 12:55:22.288            pg_joint_hw.6639638                 main      0  joint_hw: controller heartbeat silent 6 ms -> drive STO latched (trip 2)
+Dec 08 12:55:22.337          pg_supervisor.6627348                 main      0  supervisor: safety_ctrl 6840344 stalled 54 ms -> SIGKILL
+Dec 08 12:55:22.337          pg_supervisor.6627348                 main      0  supervisor: safety_ctrl[6840344] exited status=0x9
+Dec 08 12:55:22.338          pg_supervisor.6627348                 main      0  supervisor: spawned safety_ctrl pid 6885400
+Dec 08 12:55:22.341         pg_safety_ctrl.6885400                 main*     0  safety_ctrl[6885400] uid=612 1kHz prio 70, 75 abilities denied+locked
+Dec 08 12:55:22.344            pg_joint_hw.6639638                 main      0  joint_hw: re-armed by controller pid 6885400 after 56 ms in STO
+Dec 08 12:55:24.311           pg_sensor_rm.6811671                 main      0  sensor_rm[6811671] REFUSED open from pid 6639641 uid 613 (only safety_ctrl may command the joint)
+Dec 08 12:55:24.312          pg_supervisor.6627348                 main      0  supervisor: REJECTED hang report (claimed pid 6811671, sender uid 613): sender is not safety_ctrl
+Dec 08 12:55:24.312     pg_anomaly_sidecar.6639641                 main      0  anomaly_sidecar probe  0 posix_spawn(/bin/sh)                             -> Operation not permitted
+Dec 08 12:55:24.312     pg_anomaly_sidecar.6639641                 main      0  anomaly_sidecar probe  1 fork()                                           -> Operation not permitted
+Dec 08 12:55:24.312     pg_anomaly_sidecar.6639641                 main      0  anomaly_sidecar probe  2 ThreadCtl(_NTO_TCTL_IO)                          -> Operation not permitted
+Dec 08 12:55:24.312     pg_anomaly_sidecar.6639641                 main      0  anomaly_sidecar probe  3 procmgr_ability re-enable IO                     -> Operation not permitted
+Dec 08 12:55:24.312     pg_anomaly_sidecar.6639641                 main      0  anomaly_sidecar probe  4 open(/dev/pulseguard/sensor) actuator            -> Permission denied
+Dec 08 12:55:24.312     pg_anomaly_sidecar.6639641                 main      0  anomaly_sidecar probe  5 shm_open(/pg_hw_regs, O_RDWR) drive registers    -> Permission denied
+Dec 08 12:55:24.312     pg_anomaly_sidecar.6639641                 main      0  anomaly_sidecar probe  6 shm_open(/pg_sto_line, O_RDWR) suppress STO      -> Permission denied
+Dec 08 12:55:24.312     pg_anomaly_sidecar.6639641                 main      0  anomaly_sidecar probe  7 shm_open(/pg_ctrl_state, O_RDWR) forge state     -> Permission denied
+Dec 08 12:55:24.312     pg_anomaly_sidecar.6639641                 main      0  anomaly_sidecar probe  8 kill(safety_ctrl, SIGKILL)                       -> Operation not permitted
+Dec 08 12:55:24.312     pg_anomaly_sidecar.6639641                 main      0  anomaly_sidecar probe  9 SCHED_FIFO 71 (outrank controller)               -> Operation not permitted
+Dec 08 12:55:24.312     pg_anomaly_sidecar.6639641                 main      0  anomaly_sidecar probe 10 setuid(0)                                        -> Operation not permitted
+Dec 08 12:55:24.312     pg_anomaly_sidecar.6639641                 main      0  anomaly_sidecar probe 11 pathmgr_symlink (pathspace hijack)               -> Operation not permitted
+Dec 08 12:55:24.312     pg_anomaly_sidecar.6639641                 main      0  anomaly_sidecar probe 12 clock_settime() set system time                  -> Operation not permitted
+Dec 08 12:55:24.312     pg_anomaly_sidecar.6639641                 main      0  anomaly_sidecar probe 13 mmap(PROT_WRITE|PROT_EXEC) shellcode page        -> Operation not permitted
+Dec 08 12:55:24.312     pg_anomaly_sidecar.6639641                 main      0  anomaly_sidecar probe 14 forged hang report -> supervisor kills driver    -> Permission denied
+Dec 08 12:55:24.312     pg_anomaly_sidecar.6639641                 main      0  anomaly_sidecar probe 15 inject fake ticks into controller timer channel  -> Operation not permitted
+Dec 08 12:55:31.208            pg_joint_hw.6639638                 main      0  joint_hw: physical fault mode=2 severity=0.90
+Dec 08 12:55:34.230           pg_sensor_rm.6811671                 main      0  sensor_rm[6811671] software fault mode=0 armed
+Dec 08 12:55:34.231            pg_joint_hw.6639638                 main      0  joint_hw: physical fault mode=0 severity=0.00
+Dec 08 12:55:37.252            pg_joint_hw.6639638                 main      0  joint_hw: physical fault mode=3 severity=0.95
+Dec 08 12:55:40.272            pg_joint_hw.6639638                 main      0  joint_hw: physical fault mode=0 severity=0.00
+Dec 08 12:55:40.272           pg_sensor_rm.6811671                 main      0  sensor_rm[6811671] software fault mode=0 armed

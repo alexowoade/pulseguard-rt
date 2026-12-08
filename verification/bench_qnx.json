@@ -1,9 +1,0 @@
-{
-  "os": "QNX 8.0.0 x86pc",
-  "scheduler": "QNX 8.0 SCHED_FIFO prio 60 vs SCHED_SPORADIC 15s->5s",
-  "cpus": 2,
-  "cycles_per_phase": 10000,
-  "storm_threads": 4,
-  "nominal": {"p50_us": 3.1, "p95_us": 72.8, "p99_us": 126.2, "p999_us": 1007.5, "max_us": 2711.0, "over_200us": 36, "over_500us": 20, "over_800us": 13, "missed_1ms": 10},
-  "cpu_storm": {"p50_us": 11.1, "p95_us": 67.5, "p99_us": 99.5, "p999_us": 131.5, "max_us": 1007.3, "over_200us": 4, "over_500us": 4, "over_800us": 4, "missed_1ms": 1}
-}

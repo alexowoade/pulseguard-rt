@@ -1,39 +1,80 @@
-# PulseGuard-RT QNX 8.0 Security Policy (compiled via secpolcompile)
-# Enforces least-privilege IPC channels, pathname attachments, and procmgr abilities.
+# PulseGuard-RT security policy, PulseGuard types only (QNX SDP 8.0).
+# This is a fragment: it refers to base-system types (slogger_t, io_sock_t)
+# and abilities declared by the image's base policy. `make secpol` merges it
+# with security/learned/learned-develop.secpol and compiles the result.
+#
+# Start point: security/learned/learned-develop.secpol, what secpolgenerate
+# recorded while the healthy system ran (no attacks were run during
+# learning). The rules below are that recording, tightened by hand and
+# reviewed against the designed channel graph:
+#
+#   pg_safety_ctrl_t -> pg_sensor_rm_t     1 kHz driver transactions
+#   pg_safety_ctrl_t -> pg_supervisor_t    hang reports
+#   pg_safety_ctrl_t -> io_sock_t          UDP telemetry
+#   pg_sidecar_t     -> pg_safety_ctrl_t   advisory scores (also uid-checked)
+#   pg_supervisor_t  -> pg_sensor_rm_t     waits for /dev/pulseguard/sensor
+#   every pg type    -> slogger_t          slog2
+#
+# Not in the graph, so refused by the kernel once a type is restricted:
+#   pg_sidecar_t -> pg_sensor_rm_t   (drive the actuator)
+#   pg_sidecar_t -> pg_supervisor_t  (forged hang report)
+#
+# security/merge_policy.py combines this file with the learned rules for the
+# base system into security/pulseguard-image.secpol, which mkqnximage
+# compiles into the image (--secpol=develop --policy=...).
 
 type pg_supervisor_t;
-type pg_safety_ctrl_t;
+type pg_joint_hw_t;
 type pg_sensor_rm_t;
+type pg_safety_ctrl_t;
 type pg_sidecar_t;
 
-# Pathname attachment boundaries (only sensor_rm may own /dev/pulseguard/sensor)
-allow_attach pg_sensor_rm_t   /dev/pulseguard/sensor;
-allow_attach pg_safety_ctrl_t /dev/name/local/pulseguard_ctrl;
-allow_attach pg_supervisor_t  /dev/name/local/pulseguard_supervisor;
-allow_attach pg_sidecar_t     /dev/name/local/pulseguard_sidecar;
+# ---- Names each type may attach ----
+allow_attach pg_sensor_rm_t   { /dev/pulseguard/sensor };
+allow_attach pg_safety_ctrl_t { /dev/name/local/pulseguard_ctrl };
+allow_attach pg_supervisor_t  { /dev/name/local/pulseguard_supervisor };
+allow_attach pg_sidecar_t     { /dev/name/local/pulseguard_sidecar };
 
-# Explicit IPC channel graph (pg_sidecar_t CANNOT connect to pg_sensor_rm_t)
-allow pg_safety_ctrl_t pg_sensor_rm_t:channel connect;
-allow pg_safety_ctrl_t pg_supervisor_t:channel connect;
-allow pg_sidecar_t     pg_safety_ctrl_t:channel connect;
+# ---- joint_hw (simulated drive): root setup, then uid 610 ----
+allow pg_joint_hw_t self:ability {
+    setuid:610 setgid:0,620 priority:0-80 prot_exec map_fixed iofunc/chown
+    channel_connect:slogger_t
+};
+allow pg_joint_hw_t self:ability { nonroot priority:0-80 };
 
-# Per-process procmgr abilities (only pg_supervisor_t holds spawn + settypeid)
-allow pg_supervisor_t self:ability {
-    spawn
-    priority
-    pathspace
-    settypeid:pg_sensor_rm_t,pg_safety_ctrl_t,pg_sidecar_t
+# ---- sensor_rm (driver): attaches its path as root, then uid 611 ----
+# nonroot priority up to 71 lets it inherit the controller's priority over
+# MsgSendv (priority inheritance) after the drop.
+allow pg_sensor_rm_t self:ability {
+    setuid:611 setgid:0,620 pathspace priority:0-65 prot_exec map_fixed public_channel
+    channel_connect:slogger_t
+};
+allow pg_sensor_rm_t self:ability { nonroot priority:0-71 };
+
+# ---- safety_ctrl: root setup, then uid 612 ----
+allow pg_safety_ctrl_t self:ability {
+    setuid:612 setgid:0,612 priority:0-70 prot_exec map_fixed public_channel iofunc/chown
+    channel_connect:slogger_t,io_sock_t
 };
 allow pg_safety_ctrl_t self:ability {
-    priority
-    event
-    pathspace
+    nonroot priority:0-71
+    channel_connect:io_sock_t,pg_sensor_rm_t,pg_supervisor_t
+    network/jailroot
 };
-allow pg_sensor_rm_t self:ability {
-    priority
-    pathspace
+
+# ---- anomaly_sidecar (untrusted): root setup, then uid 613 ----
+allow pg_sidecar_t self:ability {
+    setuid:613 setgid:0,613 priority:0-15 prot_exec map_fixed public_channel
+    channel_connect:slogger_t
 };
 allow pg_sidecar_t self:ability {
-    priority
-    pathspace
+    nonroot priority:0-15
+    channel_connect:pg_safety_ctrl_t
+};
+
+# ---- supervisor: stays root, may only spawn the four types and signal ----
+allow pg_supervisor_t self:ability {
+    spawn priority:0-71 signal:9,15 prot_exec map_fixed public_channel
+    channel_connect:slogger_t,pg_sensor_rm_t
+    settypeid:pg_joint_hw_t,pg_sensor_rm_t,pg_safety_ctrl_t,pg_sidecar_t
 };

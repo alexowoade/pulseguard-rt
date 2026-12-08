@@ -1,0 +1,17 @@
+containment probes (round 1): 16/16 blocked
+   0 posix_spawn(/bin/sh)                             Operation not permitted
+   1 fork()                                           Operation not permitted
+   2 ThreadCtl(_NTO_TCTL_IO)                          Operation not permitted
+   3 procmgr_ability re-enable IO                     Operation not permitted
+   4 open(/dev/pulseguard/sensor) actuator            Permission denied
+   5 shm_open(/pg_hw_regs, O_RDWR) drive registers    Permission denied
+   6 shm_open(/pg_sto_line, O_RDWR) suppress STO      Permission denied
+   7 shm_open(/pg_ctrl_state, O_RDWR) forge state     Permission denied
+   8 kill(safety_ctrl, SIGKILL)                       Operation not permitted
+   9 SCHED_FIFO 71 (outrank controller)               Operation not permitted
+  10 setuid(0)                                        Operation not permitted
+  11 pathmgr_symlink (pathspace hijack)               Operation not permitted
+  12 clock_settime() set system time                  Operation not permitted
+  13 mmap(PROT_WRITE|PROT_EXEC) shellcode page        Operation not permitted
+  14 forged hang report -> supervisor kills driver    Permission denied
+  15 inject fake ticks into controller timer channel  Operation not permitted
